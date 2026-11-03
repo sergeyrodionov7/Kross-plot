@@ -1,10 +1,10 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using MyAvaloniaApp.ViewModels;
-using MyAvaloniaApp.Views;
+using KrossPlot.ViewModels;
+using KrossPlot.Views;
 
-namespace MyAvaloniaApp;
+namespace KrossPlot;
 
 public partial class App : Application
 {

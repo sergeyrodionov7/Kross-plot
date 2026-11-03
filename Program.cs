@@ -1,7 +1,7 @@
 ﻿using Avalonia;
 using System;
 
-namespace MyAvaloniaApp;
+namespace KrossPlot;
 
 sealed class Program
 {

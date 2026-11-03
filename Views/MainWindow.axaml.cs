@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace MyAvaloniaApp.Views;
+namespace KrossPlot.Views;
 
 public partial class MainWindow : Window
 {

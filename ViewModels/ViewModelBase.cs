@@ -1,6 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace MyAvaloniaApp.ViewModels;
+namespace KrossPlot.ViewModels;
 
 public abstract class ViewModelBase : ObservableObject
 {

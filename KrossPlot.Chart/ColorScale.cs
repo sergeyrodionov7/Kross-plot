@@ -72,4 +72,52 @@ public sealed class ColorScale
     }
 
     private static byte Mix(byte from, byte to, double t) => (byte)Math.Round(from + (to - from) * t);
+
+    /// <summary>Можно ли добавить ещё одну опору (их не больше 10).</summary>
+    public bool CanAdd => _stops.Length < MaxStops;
+
+    /// <summary>Можно ли удалить опору: последнюю оставшуюся удалить нельзя.</summary>
+    public bool CanRemove => _stops.Length > MinStops;
+
+    /// <summary>
+    /// Новая шкала с добавленной опорой. Возвращает и номер новой опоры в отсортированном списке.
+    /// Если опор уже 10, бросает InvalidOperationException — проверяйте <see cref="CanAdd"/>.
+    /// </summary>
+    public (ColorScale Scale, int Index) WithAdded(ColorStop stop)
+    {
+        if (!CanAdd)
+            throw new InvalidOperationException($"Не больше {MaxStops} опорных точек.");
+        return Rebuild(_stops.Append(stop), stop);
+    }
+
+    /// <summary>Новая шкала, в которой опора номер <paramref name="index"/> сдвинута на значение C (обрезается до 0…100).</summary>
+    public (ColorScale Scale, int Index) WithMoved(int index, double position)
+    {
+        var moved = _stops[index] with { Position = Math.Clamp(position, 0, 100) };
+        return Rebuild(_stops.Where((_, i) => i != index).Append(moved), moved);
+    }
+
+    /// <summary>Новая шкала, в которой у опоры номер <paramref name="index"/> другой цвет.</summary>
+    public ColorScale WithColor(int index, Color color)
+    {
+        var stops = (ColorStop[])_stops.Clone();
+        stops[index] = stops[index] with { Color = color };
+        return new ColorScale(stops);
+    }
+
+    /// <summary>Новая шкала без опоры номер <paramref name="index"/>. Последнюю опору удалить нельзя — проверяйте <see cref="CanRemove"/>.</summary>
+    public ColorScale WithRemoved(int index)
+    {
+        if (!CanRemove)
+            throw new InvalidOperationException("Последнюю опорную точку удалить нельзя: шкала станет пустой.");
+        return new ColorScale(_stops.Where((_, i) => i != index));
+    }
+
+    /// <summary>Пересобирает шкалу и находит, под каким номером после сортировки оказалась опора <paramref name="tracked"/>.</summary>
+    private static (ColorScale Scale, int Index) Rebuild(IEnumerable<ColorStop> stops, ColorStop tracked)
+    {
+        var scale = new ColorScale(stops);
+        // Если у двух опор одинаковые значение и цвет, любая из них — «та самая».
+        return (scale, Array.IndexOf(scale._stops, tracked));
+    }
 }

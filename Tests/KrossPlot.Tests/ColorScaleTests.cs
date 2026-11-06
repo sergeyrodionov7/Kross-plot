@@ -78,4 +78,64 @@ public class ColorScaleTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new ColorScale([new ColorStop(101, Red)]));
     }
+
+    // --- Правка шкалы (задача T6, история US-2, сценарии 2 и 3) ---
+
+    [Fact]
+    public void Добавленная_опора_встаёт_по_порядку_и_меняет_градиент()
+    {
+        var green = Color.Parse("#00FF00");
+
+        var (scale, index) = RedToBlue.WithAdded(new ColorStop(50, green));
+
+        Assert.Equal(1, index);
+        Assert.Equal(3, scale.Stops.Count);
+        Assert.Equal(green, scale.ColorAt(50));
+        Assert.Equal(Color.Parse("#33CC00"), scale.ColorAt(40)); // между красным (0) и зелёным (50)
+        Assert.Equal(2, RedToBlue.Stops.Count); // исходная шкала не меняется
+    }
+
+    [Fact]
+    public void Одиннадцатую_опору_добавить_нельзя()
+    {
+        var full = new ColorScale(Enumerable.Range(0, 10).Select(i => new ColorStop(i * 10, Red)));
+
+        Assert.False(full.CanAdd);
+        Assert.Throws<InvalidOperationException>(() => full.WithAdded(new ColorStop(55, Blue)));
+    }
+
+    [Fact]
+    public void Сдвиг_опоры_за_соседку_меняет_порядок_и_обрезается_до_0_100()
+    {
+        var (scale, index) = RedToBlue.WithMoved(0, 150);
+
+        Assert.Equal(1, index);
+        Assert.Equal([100.0, 100.0], scale.Stops.Select(s => s.Position));
+
+        var (back, backIndex) = scale.WithMoved(index, -20);
+        Assert.Equal(0, backIndex);
+        Assert.Equal(0, back.Stops[0].Position);
+    }
+
+    [Fact]
+    public void Перекраска_опоры()
+    {
+        var green = Color.Parse("#00FF00");
+
+        var scale = RedToBlue.WithColor(1, green);
+
+        Assert.Equal(green, scale.ColorAt(100));
+        Assert.Equal(Red, scale.ColorAt(0));
+    }
+
+    [Fact]
+    public void Удаление_опоры_и_запрет_удалить_последнюю()
+    {
+        var one = RedToBlue.WithRemoved(0);
+
+        Assert.Single(one.Stops);
+        Assert.Equal(Blue, one.ColorAt(0)); // одна опора — сплошной цвет
+        Assert.False(one.CanRemove);
+        Assert.Throws<InvalidOperationException>(() => one.WithRemoved(0));
+    }
 }

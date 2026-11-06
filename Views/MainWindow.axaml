@@ -20,6 +20,8 @@
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8">
             <Button Content="Открыть CSV" Command="{Binding OpenCsvCommand}" />
+            <Button Content="Выгрузить CSV" Command="{Binding ExportCsvCommand}"
+                    ToolTip.Tip="Сохранить текущие точки в файл X;Y;C (десятичная точка)" />
             <ToggleButton Content="Зум" IsChecked="{Binding IsZoomMode}"
                           ToolTip.Tip="Протяните мышью по графику — выделенная область станет диапазонами осей. Esc — отменить выделение." />
             <Button Content="Сбросить масштаб" Command="{Binding ResetZoomCommand}"

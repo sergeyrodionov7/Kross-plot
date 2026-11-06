@@ -11,6 +11,9 @@ public interface IFileDialogService
 {
     /// <summary>Просит пользователя выбрать CSV-файл; null, если диалог закрыли без выбора.</summary>
     Task<Stream?> OpenCsvAsync();
+
+    /// <summary>Просит пользователя выбрать, куда сохранить CSV; поток для записи или null, если диалог закрыли.</summary>
+    Task<Stream?> SaveCsvAsync();
 }
 
 public sealed class AvaloniaFileDialogService(TopLevel owner) : IFileDialogService
@@ -27,10 +30,24 @@ public sealed class AvaloniaFileDialogService(TopLevel owner) : IFileDialogServi
         });
         return files.FirstOrDefault() is { } file ? await file.OpenReadAsync() : null;
     }
+
+    public async Task<Stream?> SaveCsvAsync()
+    {
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Выгрузить точки в CSV",
+            SuggestedFileName = "points.csv",
+            DefaultExtension = "csv",
+            FileTypeChoices = [Csv],
+        });
+        return file is null ? null : await file.OpenWriteAsync();
+    }
 }
 
 /// <summary>Заглушка для визуального редактора XAML: ничего не открывает.</summary>
 public sealed class NullFileDialogService : IFileDialogService
 {
     public Task<Stream?> OpenCsvAsync() => Task.FromResult<Stream?>(null);
+
+    public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
 }

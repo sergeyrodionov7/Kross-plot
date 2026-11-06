@@ -11,6 +11,8 @@ public class MainViewModelTests
     private sealed class FakeDialogs(string csv) : IFileDialogService
     {
         public Task<Stream?> OpenCsvAsync() => Task.FromResult<Stream?>(new MemoryStream(Encoding.UTF8.GetBytes(csv)));
+
+        public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
     }
 
     [Fact]

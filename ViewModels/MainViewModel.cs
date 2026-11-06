@@ -22,6 +22,7 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExportCsvCommand))]
     public partial IReadOnlyList<PlotPoint> Points { get; set; } = [];
 
     [ObservableProperty]
@@ -64,6 +65,29 @@ public partial class MainViewModel : ViewModelBase
         await using (stream)
             await LoadAsync(stream, "файл");
     }
+
+    /// <summary>Выгружает текущие точки (в том числе пересчитанные) в CSV. Недоступна, пока точек нет.</summary>
+    [RelayCommand(CanExecute = nameof(HasPoints))]
+    private async Task ExportCsvAsync()
+    {
+        var stream = await _dialogs.SaveCsvAsync();
+        if (stream is null)
+            return;
+        // Берём список один раз: если точки поменяются во время записи, в файл всё равно попадёт один целый набор.
+        var points = Points;
+        try
+        {
+            await using (stream)
+                await CsvPointWriter.WriteAsync(stream, points);
+            Status = $"Выгружено точек — {points.Count}";
+        }
+        catch (IOException ex)
+        {
+            Status = $"Не удалось сохранить файл: {ex.Message}";
+        }
+    }
+
+    private bool HasPoints() => Points.Count > 0;
 
     /// <summary>Загружает CSV по пути к файлу (нужно для файла, переданного при запуске).</summary>
     public async Task LoadFileAsync(string path)

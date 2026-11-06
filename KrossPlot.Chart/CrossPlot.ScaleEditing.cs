@@ -17,14 +17,6 @@ namespace KrossPlot.Chart;
 /// </summary>
 public partial class CrossPlot
 {
-    /// <summary>Цвета палитры: 2 ряда по 8.</summary>
-    private static readonly Color[] Palette =
-    [
-        Color.Parse("#FF0000"), Color.Parse("#FF8000"), Color.Parse("#FFFF00"), Color.Parse("#80FF00"),
-        Color.Parse("#00C000"), Color.Parse("#00A080"), Color.Parse("#00C0FF"), Color.Parse("#0080FF"),
-        Color.Parse("#0000FF"), Color.Parse("#4B0082"), Color.Parse("#8B00FF"), Color.Parse("#FF00FF"),
-        Color.Parse("#FF80C0"), Color.Parse("#8B4513"), Color.Parse("#808080"), Color.Parse("#000000"),
-    ];
 
     /// <summary>Сдвиг мыши в пикселях, после которого щелчок по опоре считается перетаскиванием.</summary>
     private const double DragThreshold = 3;
@@ -157,7 +149,7 @@ public partial class CrossPlot
         var stop = ColorScale.Stops[index];
 
         var swatches = new UniformGrid { Columns = 8 };
-        foreach (var color in Palette)
+        foreach (var color in ChartPalette.Colors)
         {
             var swatch = new Button
             {

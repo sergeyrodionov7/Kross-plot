@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Avalonia.Media;
 using KrossPlot.Chart;
 using KrossPlot.Services;
 
@@ -38,7 +39,7 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>Что делает мышь на графике: обычный режим или зум прямоугольником.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsZoomMode))]
+    [NotifyPropertyChangedFor(nameof(IsZoomMode), nameof(IsPolygonMode))]
     public partial CrossPlotMode Mode { get; set; }
 
     /// <summary>Включён ли зум — для кнопки-переключателя «Зум».</summary>
@@ -47,6 +48,27 @@ public partial class MainViewModel : ViewModelBase
         get => Mode == CrossPlotMode.Zoom;
         set => Mode = value ? CrossPlotMode.Zoom : CrossPlotMode.Normal;
     }
+
+    /// <summary>Включено ли рисование полигона — для кнопки-переключателя «Выделить полигон».</summary>
+    public bool IsPolygonMode
+    {
+        get => Mode == CrossPlotMode.Polygon;
+        set => Mode = value ? CrossPlotMode.Polygon : CrossPlotMode.Normal;
+    }
+
+    /// <summary>Готовые полигоны. График добавляет и удаляет их сам, сюда приходит новый список.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<PlotPolygon> Polygons { get; set; } = [];
+
+    /// <summary>Цвет следующего полигона.</summary>
+    [ObservableProperty]
+    public partial Color PolygonColor { get; set; } = Color.Parse("#FF8000");
+
+    /// <summary>Цвета, из которых выбирают цвет полигона.</summary>
+    public IReadOnlyList<Color> PolygonColors => ChartPalette.Colors;
+
+    [RelayCommand]
+    private void SetPolygonColor(Color color) => PolygonColor = color;
 
     /// <summary>Вернуть оси к подбору по данным: снова видны все точки.</summary>
     [RelayCommand]
@@ -104,6 +126,8 @@ public partial class MainViewModel : ViewModelBase
             // Новые данные — оси снова подбираются по ним, чтобы были видны все точки (US-3, сценарий 1).
             XRange = null;
             YRange = null;
+            // Полигоны рисовались по прежним данным: у нового файла другие точки и, как правило, другие диапазоны.
+            Polygons = [];
             Status = $"{name}: загружено точек — {Points.Count}";
         }
         catch (CsvFormatException ex)

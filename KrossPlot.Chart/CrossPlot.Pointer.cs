@@ -4,7 +4,8 @@ namespace KrossPlot.Chart;
 
 /// <summary>
 /// Разбор мыши: кто получает щелчок. Порядок важен: сначала шкала цвета (опоры и полоса),
-/// затем крайние подписи осей, затем зум в области графика. Каждый обработчик отвечает true, если щелчок его.
+/// затем крайние подписи осей, затем то, что делает текущий режим в области графика (зум или вершина полигона).
+/// Правый щелчок по полигону — окошко «Удалить полигон». Каждый обработчик отвечает true, если щелчок его.
 /// </summary>
 public partial class CrossPlot
 {
@@ -12,10 +13,18 @@ public partial class CrossPlot
     {
         base.OnPointerPressed(e);
         var p = e.GetPosition(this);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        var properties = e.GetCurrentPoint(this).Properties;
+
+        if (properties.IsRightButtonPressed)
+        {
+            if (TryOpenPolygonMenu(p))
+                e.Handled = true;
+            return;
+        }
+        if (!properties.IsLeftButtonPressed)
             return;
 
-        if (TryBeginScaleInteraction(p, e) || TryBeginAxisEdit(p) || TryBeginZoom(p, e))
+        if (TryBeginScaleInteraction(p, e) || TryBeginAxisEdit(p) || TryBeginZoom(p, e) || TryAddVertex(p))
             e.Handled = true;
     }
 
@@ -25,10 +34,12 @@ public partial class CrossPlot
         var p = e.GetPosition(this);
         if (ContinueStopDrag(p) || ContinueZoom(p))
             return;
+        TrackDraftHover(p);
 
+        var inPlot = _map is { } map && map.Plot.Contains(p);
         Cursor = StopMarkerAt(p) is not null ? new Cursor(StandardCursorType.SizeWestEast)
             : IsOnScaleBar(p) || LabelAt(p) is not null ? new Cursor(StandardCursorType.Hand)
-            : Mode == CrossPlotMode.Zoom && _map is { } map && map.Plot.Contains(p) ? new Cursor(StandardCursorType.Cross)
+            : inPlot && Mode != CrossPlotMode.Normal ? new Cursor(StandardCursorType.Cross)
             : Cursor.Default;
     }
 

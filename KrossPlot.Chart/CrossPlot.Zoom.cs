@@ -14,6 +14,9 @@ public enum CrossPlotMode
 
     /// <summary>Зум: протяжка мышью выделяет прямоугольник, он становится диапазонами обеих осей.</summary>
     Zoom,
+
+    /// <summary>Рисование полигона: щелчки ставят вершины, Enter или «Замкнуть» замыкает, Esc отменяет.</summary>
+    Polygon,
 }
 
 /// <summary>
@@ -29,8 +32,6 @@ public partial class CrossPlot
     /// <summary>Меньше этого (по ширине или высоте, px) выделение считается случайным щелчком.</summary>
     private const double MinZoomSize = 5;
 
-    private static readonly IBrush ZoomFill = new SolidColorBrush(Color.FromArgb(0x30, 0x1F, 0x5F, 0xA8));
-    private static readonly IPen ZoomPen = new Pen(new SolidColorBrush(Color.FromRgb(0x1F, 0x5F, 0xA8)), 1, DashStyle.Dash);
 
     private AxisMap? _map;
     private Point? _zoomStart;
@@ -66,7 +67,7 @@ public partial class CrossPlot
             return false;
         // Прямоугольник не выходит за область графика.
         _zoomEnd = new Point(Math.Clamp(p.X, map.Plot.Left, map.Plot.Right), Math.Clamp(p.Y, map.Plot.Top, map.Plot.Bottom));
-        InvalidateVisual();
+        Redraw();
         return true;
     }
 
@@ -76,7 +77,7 @@ public partial class CrossPlot
             return false;
         _zoomStart = null;
         e.Pointer.Capture(null);
-        InvalidateVisual();
+        Redraw();
 
         var rect = new Rect(start, _zoomEnd).Normalize();
         if (rect.Width < MinZoomSize || rect.Height < MinZoomSize)
@@ -92,7 +93,7 @@ public partial class CrossPlot
         if (_zoomStart is null)
             return;
         _zoomStart = null;
-        InvalidateVisual();
+        Redraw();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -103,11 +104,20 @@ public partial class CrossPlot
             CancelZoom();
             e.Handled = true;
         }
+        else if (HandlePolygonKey(e.Key))
+        {
+            e.Handled = true;
+        }
     }
 
-    private void DrawZoomRectangle(DrawingContext context)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        if (_zoomStart is { } start)
-            context.DrawRectangle(ZoomFill, ZoomPen, new Rect(start, _zoomEnd).Normalize());
+        base.OnPropertyChanged(change);
+        if (change.Property == ModeProperty)
+        {
+            // Ушли из режима — недоделанное (протяжка зума, черновик полигона) отменяется.
+            CancelZoom();
+            OnModeChangedForPolygons();
+        }
     }
 }

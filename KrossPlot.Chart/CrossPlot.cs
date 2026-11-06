@@ -66,7 +66,8 @@ public partial class CrossPlot : Control
 
     static CrossPlot()
     {
-        AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty, XRangeProperty, YRangeProperty);
+        AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty, XRangeProperty, YRangeProperty,
+            PolygonsProperty, PolygonColorProperty);
         // Щелчок по графику забирает фокус: так до контрола доходит Esc (отменить выделение зума).
         FocusableProperty.OverrideDefaultValue<CrossPlot>(true);
     }
@@ -143,7 +144,8 @@ public partial class CrossPlot : Control
             context.Custom(new PointsDrawOperation(bounds, plot, CacheFor(points, ColorScale), map));
 
         _map = map;
-        DrawZoomRectangle(context);
+        // Полигоны, черновик и рамка зума — второй операцией Skia, строго после точек (см. CrossPlot.Overlay.cs).
+        context.Custom(new OverlayDrawOperation(bounds, BuildOverlay(map)));
     }
 
     /// <summary>Где лежит полоса шкалы: под подписями оси X, на всю ширину области графика.</summary>

@@ -26,11 +26,43 @@
                           ToolTip.Tip="Протяните мышью по графику — выделенная область станет диапазонами осей. Esc — отменить выделение." />
             <Button Content="Сбросить масштаб" Command="{Binding ResetZoomCommand}"
                     ToolTip.Tip="Вернуть оси к данным: снова видны все точки" />
+            <ToggleButton Content="Выделить полигон" IsChecked="{Binding IsPolygonMode}"
+                          ToolTip.Tip="Щелчками ставьте вершины, Enter — замкнуть, Esc — отменить, Backspace — убрать последнюю вершину. Правый щелчок по полигону — удалить." />
+            <Button ToolTip.Tip="Цвет следующего полигона">
+                <Border Width="18" Height="18" CornerRadius="3" BorderBrush="#666" BorderThickness="1">
+                    <Border.Background>
+                        <SolidColorBrush Color="{Binding PolygonColor}" />
+                    </Border.Background>
+                </Border>
+                <Button.Flyout>
+                    <Flyout>
+                        <ItemsControl ItemsSource="{Binding PolygonColors}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="Color">
+                                    <Button Width="24" Height="24" Margin="2" Padding="0" BorderBrush="Gray" BorderThickness="1"
+                                            Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SetPolygonColorCommand}"
+                                            CommandParameter="{Binding}">
+                                        <Button.Background>
+                                            <SolidColorBrush Color="{Binding}" />
+                                        </Button.Background>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
             <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
         </StackPanel>
 
         <Border Margin="12" BorderBrush="#C8C8C8" BorderThickness="1">
-            <chart:CrossPlot Points="{Binding Points}" XRange="{Binding XRange}" YRange="{Binding YRange}" Mode="{Binding Mode}" />
+            <chart:CrossPlot Points="{Binding Points}" XRange="{Binding XRange}" YRange="{Binding YRange}" Mode="{Binding Mode}"
+                             Polygons="{Binding Polygons}" PolygonColor="{Binding PolygonColor}" />
         </Border>
     </DockPanel>
 

@@ -41,14 +41,18 @@ public partial class CrossPlot
         };
         _editor.KeyDown += OnEditorKeyDown;
         _editor.LostFocus += (_, _) => CancelEdit();
-        // Поле — дочерний элемент контрола: рисуется поверх графика и получает ввод с клавиатуры.
+        // Поле и панель полигона — дочерние элементы контрола: рисуются поверх графика и получают ввод.
         VisualChildren.Add(_editor);
         LogicalChildren.Add(_editor);
+        _draftBar = CreateDraftBar();
+        VisualChildren.Add(_draftBar);
+        LogicalChildren.Add(_draftBar);
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
         _editor.Measure(Size.Infinity);
+        _draftBar.Measure(Size.Infinity);
         // Своего «желаемого» размера у графика нет: он занимает всё место, которое ему дали.
         return default;
     }
@@ -204,6 +208,10 @@ public partial class CrossPlot
         {
             _editor.Arrange(default);
         }
+
+        // Панель «Замкнуть / Отменить» — в левом верхнем углу области графика.
+        var corner = _map is { } map ? map.Plot.TopLeft + new Point(8, 8) : new Point(8, 8);
+        _draftBar.Arrange(_draftBar.IsVisible ? new Rect(corner, _draftBar.DesiredSize) : default);
         return finalSize;
     }
 }

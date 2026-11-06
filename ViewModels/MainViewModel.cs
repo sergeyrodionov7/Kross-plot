@@ -1,9 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using KrossPlot.Chart;
+using KrossPlot.Services;
 
 namespace KrossPlot.ViewModels;
 
+/// <summary>Главный экран. Модель намеренно тонкая: только вызывает сервисы и показывает их результат.</summary>
 public partial class MainViewModel : ViewModelBase
 {
+    private readonly IFileDialogService _dialogs;
+
+    public MainViewModel() : this(new NullFileDialogService()) { }
+
+    public MainViewModel(IFileDialogService dialogs)
+    {
+        _dialogs = dialogs;
+    }
+
     [ObservableProperty]
-    public partial string Greeting { get; set; } = "Welcome to Avalonia!";
+    public partial IReadOnlyList<PlotPoint> Points { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Откройте CSV-файл X;Y;C";
+
+    [RelayCommand]
+    private async Task OpenCsvAsync()
+    {
+        var stream = await _dialogs.OpenCsvAsync();
+        if (stream is null)
+            return;
+        await using (stream)
+            await LoadAsync(stream, "файл");
+    }
+
+    /// <summary>Загружает CSV по пути к файлу (нужно для файла, переданного при запуске).</summary>
+    public async Task LoadFileAsync(string path)
+    {
+        await using var stream = File.OpenRead(path);
+        await LoadAsync(stream, Path.GetFileName(path));
+    }
+
+    private async Task LoadAsync(Stream stream, string name)
+    {
+        try
+        {
+            Points = await CsvPointReader.ReadAsync(stream);
+            Status = $"{name}: {Points.Count} точек";
+        }
+        catch (FormatException ex)
+        {
+            Status = ex.Message;
+        }
+    }
 }

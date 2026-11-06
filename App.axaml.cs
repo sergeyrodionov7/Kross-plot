@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using KrossPlot.Services;
 using KrossPlot.ViewModels;
 using KrossPlot.Views;
 
@@ -17,10 +18,14 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
-            {
-                DataContext = new MainViewModel(),
-            };
+            var window = new MainWindow();
+            var viewModel = new MainViewModel(new AvaloniaFileDialogService(window));
+            window.DataContext = viewModel;
+            desktop.MainWindow = window;
+
+            // Если при запуске передан путь к CSV, сразу открываем этот файл.
+            if (desktop.Args is [var path, ..])
+                _ = viewModel.LoadFileAsync(path);
         }
 
         base.OnFrameworkInitializationCompleted();

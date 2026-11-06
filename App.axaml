@@ -3,7 +3,7 @@
              x:Class="KrossPlot.App"
              xmlns:local="using:KrossPlot"
              RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+             <!-- «Default» — тема как в системе; можно задать «Dark» (тёмная) или «Light» (светлая). -->
 
     <Application.DataTemplates>
         <local:ViewLocator />

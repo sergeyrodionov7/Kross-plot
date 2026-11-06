@@ -7,7 +7,7 @@ using KrossPlot.ViewModels;
 namespace KrossPlot;
 
 /// <summary>
-/// Given a view model, returns the corresponding view if possible.
+/// По модели представления находит и создаёт соответствующее ей представление (окно или контрол).
 /// </summary>
 [RequiresUnreferencedCode(
     "Default implementation of ViewLocator involves reflection which may be trimmed away.",

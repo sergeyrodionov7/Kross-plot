@@ -12,6 +12,18 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
+  <!-- Библиотека графика — отдельный проект в этой папке: её файлы не должны попадать в сборку приложения. -->
+  <ItemGroup>
+    <Compile Remove="KrossPlot.Chart\**" />
+    <AvaloniaXaml Remove="KrossPlot.Chart\**" />
+    <None Remove="KrossPlot.Chart\**" />
+    <EmbeddedResource Remove="KrossPlot.Chart\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="KrossPlot.Chart\KrossPlot.Chart.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.5" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.5" />
@@ -22,5 +34,6 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="System.Reactive" Version="7.0.0" />
   </ItemGroup>
 </Project>

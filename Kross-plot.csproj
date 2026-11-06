@@ -12,12 +12,12 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
-  <!-- Библиотека графика — отдельный проект в этой папке: её файлы не должны попадать в сборку приложения. -->
+  <!-- Библиотека графика и тесты — отдельные проекты в этой папке: их файлы не должны попадать в сборку приложения. -->
   <ItemGroup>
-    <Compile Remove="KrossPlot.Chart\**" />
-    <AvaloniaXaml Remove="KrossPlot.Chart\**" />
-    <None Remove="KrossPlot.Chart\**" />
-    <EmbeddedResource Remove="KrossPlot.Chart\**" />
+    <Compile Remove="KrossPlot.Chart\**;Tests\**" />
+    <AvaloniaXaml Remove="KrossPlot.Chart\**;Tests\**" />
+    <None Remove="KrossPlot.Chart\**;Tests\**" />
+    <EmbeddedResource Remove="KrossPlot.Chart\**;Tests\**" />
   </ItemGroup>
 
   <ItemGroup>

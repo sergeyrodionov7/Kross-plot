@@ -49,10 +49,11 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             Points = await CsvPointReader.ReadAsync(stream);
-            Status = $"{name}: {Points.Count} точек";
+            Status = $"{name}: загружено точек — {Points.Count}";
         }
-        catch (FormatException ex)
+        catch (CsvFormatException ex)
         {
+            // Точки не трогаем: на графике остаётся то, что было до попытки загрузки.
             Status = ex.Message;
         }
     }

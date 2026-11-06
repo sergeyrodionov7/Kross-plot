@@ -12,9 +12,9 @@ using SkiaSharp;
 namespace KrossPlot.Chart;
 
 /// <summary>
-/// Контрол кросс-плота. Рисует оси с делениями 1·2·5×10ⁿ, сетку, подписи
-/// и все точки за один проход через SkiaSharp.
-/// Пока (T3): точки одного цвета, диапазоны осей подбираются по данным.
+/// Контрол кросс-плота. Рисует оси с делениями 1·2·5×10ⁿ, сетку, подписи,
+/// все точки за один проход через SkiaSharp и под графиком — цветовую шкалу значения C.
+/// Цвет точки берётся из шкалы по её C. Пока диапазоны осей подбираются по данным.
 /// </summary>
 public class CrossPlot : Control
 {
@@ -30,6 +30,18 @@ public class CrossPlot : Control
     public static readonly StyledProperty<double> FontSizeProperty =
         AvaloniaProperty.Register<CrossPlot, double>(nameof(FontSize), 12);
 
+    public static readonly StyledProperty<ColorScale> ColorScaleProperty =
+        AvaloniaProperty.Register<CrossPlot, ColorScale>(nameof(ColorScale), ColorScale.Rainbow);
+
+    /// <summary>Высота полосы цветовой шкалы, px.</summary>
+    private const double ScaleBarHeight = 14;
+
+    /// <summary>Отступ шкалы от подписей оси X, px (в нём же помещаются треугольники опор).</summary>
+    private const double ScaleGap = 22;
+
+    /// <summary>Значения C, подписанные под шкалой.</summary>
+    private static readonly double[] ScaleLabels = [0, 20, 40, 60, 80, 100];
+
     /// <summary>Длина чёрточки деления, px.</summary>
     private const double TickLength = 5;
 
@@ -43,7 +55,14 @@ public class CrossPlot : Control
 
     static CrossPlot()
     {
-        AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty);
+        AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty);
+    }
+
+    /// <summary>Цветовая шкала значения C (1–10 опор). По умолчанию — радуга из 7 опор.</summary>
+    public ColorScale ColorScale
+    {
+        get => GetValue(ColorScaleProperty);
+        set => SetValue(ColorScaleProperty, value);
     }
 
     /// <summary>Точки графика. null или пустой список — пустой график с осями 0…1.</summary>
@@ -90,9 +109,63 @@ public class CrossPlot : Control
 
         var map = new AxisMap(plot, xAxis, yAxis);
         DrawGridAndTicks(context, plot, map, xAxis, yAxis, xLabels, yLabels);
+        DrawColorScale(context, ScaleBarRect(plot, xLabels));
 
         if (points.Count > 0)
-            context.Custom(new PointsDrawOperation(bounds, plot, CacheFor(points), map));
+            context.Custom(new PointsDrawOperation(bounds, plot, CacheFor(points, ColorScale), map));
+    }
+
+    /// <summary>Где лежит полоса шкалы: под подписями оси X, на всю ширину области графика.</summary>
+    private Rect ScaleBarRect(Rect plot, (double, FormattedText Text)[] xLabels)
+    {
+        var xLabelHeight = xLabels.Length > 0 ? xLabels[0].Text.Height : FontSize;
+        var top = plot.Bottom + TickLength + LabelGap + xLabelHeight + ScaleGap;
+        return new Rect(plot.Left, top, plot.Width, ScaleBarHeight);
+    }
+
+    /// <summary>Полоса шкалы с градиентом через опоры, отметки опор над ней и подписи 0, 20 … 100 под ней.</summary>
+    private void DrawColorScale(DrawingContext context, Rect bar)
+    {
+        var scale = ColorScale;
+        var gradient = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
+        };
+        // Градиент Avalonia смешивает R, G, B линейно — так же, как ColorScale.ColorAt, поэтому полоса и точки совпадают по цвету.
+        foreach (var stop in scale.Stops)
+            gradient.GradientStops.Add(new GradientStop(stop.Color, stop.Position / 100));
+        context.FillRectangle(gradient, bar);
+        context.DrawRectangle(null, new Pen(Foreground, 1), bar);
+
+        // Отметка каждой опоры — треугольник над полосой.
+        foreach (var stop in scale.Stops)
+        {
+            var x = bar.Left + stop.Position / 100 * bar.Width;
+            var marker = new StreamGeometry();
+            using (var g = marker.Open())
+            {
+                g.BeginFigure(new Point(x, bar.Top - 1), true);
+                g.LineTo(new Point(x - 5, bar.Top - 8));
+                g.LineTo(new Point(x + 5, bar.Top - 8));
+                g.EndFigure(true);
+            }
+            context.DrawGeometry(new SolidColorBrush(stop.Color), new Pen(Foreground, 1), marker);
+        }
+
+        var typeface = new Typeface(FontFamily.Default);
+        var tickPen = new Pen(Foreground, 1);
+        foreach (var value in ScaleLabels)
+        {
+            var x = Math.Round(bar.Left + value / 100 * bar.Width) + 0.5;
+            context.DrawLine(tickPen, new Point(x, bar.Bottom), new Point(x, bar.Bottom + TickLength - 1));
+            var text = new FormattedText(value.ToString(CultureInfo.CurrentCulture), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, FontSize, Foreground);
+            context.DrawText(text, new Point(x - text.Width / 2, bar.Bottom + TickLength));
+        }
+
+        var title = new FormattedText("C", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold), FontSize, Foreground);
+        context.DrawText(title, new Point(bar.Right + LabelGap, bar.Top + (bar.Height - title.Height) / 2));
     }
 
     /// <summary>Деления по данным; без данных — оси 0…1.</summary>
@@ -127,7 +200,7 @@ public class CrossPlot : Control
         return labels;
     }
 
-    /// <summary>Прямоугольник под точки: слева место под подписи Y, снизу — под подписи X и названия осей.</summary>
+    /// <summary>Прямоугольник под точки: слева место под подписи Y, снизу — под подписи X и цветовую шкалу.</summary>
     private Rect PlotArea(Rect bounds, (double, FormattedText Text)[] xLabels, (double, FormattedText Text)[] yLabels)
     {
         double yLabelWidth = 0, labelHeight = 0;
@@ -141,7 +214,8 @@ public class CrossPlot : Control
         var left = Padding + yLabelWidth + LabelGap + TickLength;
         var top = Padding + labelHeight * 1.5;          // сверху — название оси Y
         var right = Padding + Math.Max(lastXLabelHalf, labelHeight); // справа — название оси X
-        var bottom = Padding + labelHeight + LabelGap + TickLength;
+        var scaleArea = ScaleGap + ScaleBarHeight + TickLength + labelHeight; // полоса шкалы и подписи под ней
+        var bottom = Padding + labelHeight + LabelGap + TickLength + scaleArea;
         return new Rect(left, top, Math.Max(0, bounds.Width - left - right), Math.Max(0, bounds.Height - top - bottom));
     }
 
@@ -186,27 +260,33 @@ public class CrossPlot : Control
 
     /// <summary>
     /// Неизменные между кадрами данные отрисовки: для каждой точки — какой кусок картинки-штампа брать и каким цветом.
-    /// Пересоздаются, только когда меняется сам список точек.
+    /// Пересоздаются, только когда меняется список точек или шкала цвета.
     /// </summary>
-    private sealed class PointsCache(IReadOnlyList<PlotPoint> source, SKRect[] spriteRects, SKColor[] colors)
+    private sealed class PointsCache(IReadOnlyList<PlotPoint> source, ColorScale scale, SKRect[] spriteRects, SKColor[] colors)
     {
         public IReadOnlyList<PlotPoint> Source { get; } = source;
+        public ColorScale Scale { get; } = scale;
         public SKRect[] SpriteRects { get; } = spriteRects;
         public SKColor[] Colors { get; } = colors;
     }
 
     private PointsCache? _cache;
 
-    private PointsCache CacheFor(IReadOnlyList<PlotPoint> points)
+    private PointsCache CacheFor(IReadOnlyList<PlotPoint> points, ColorScale scale)
     {
-        if (_cache is { } cache && ReferenceEquals(cache.Source, points))
+        if (_cache is { } cache && ReferenceEquals(cache.Source, points) && ReferenceEquals(cache.Scale, scale))
             return cache;
 
-        var rects = new SKRect[points.Count];
-        var colors = new SKColor[points.Count];
+        // Кусок штампа один и тот же; если поменялась только шкала, массив кусков берём из прошлого кэша.
+        var rects = _cache is { } old && old.SpriteRects.Length == points.Count ? old.SpriteRects : new SKRect[points.Count];
         Array.Fill(rects, PointSprite.SourceRect);
-        Array.Fill(colors, new SKColor(0x1F, 0x5F, 0xA8));
-        return _cache = new PointsCache(points, rects, colors);
+        var colors = new SKColor[points.Count];
+        for (var i = 0; i < points.Count; i++)
+        {
+            var c = scale.ColorAt(points[i].C);
+            colors[i] = new SKColor(c.R, c.G, c.B);
+        }
+        return _cache = new PointsCache(points, scale, rects, colors);
     }
 
     /// <summary>

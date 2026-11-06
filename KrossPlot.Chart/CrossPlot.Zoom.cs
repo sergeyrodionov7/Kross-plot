@@ -1,0 +1,113 @@
+using System;
+using Avalonia;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Media;
+
+namespace KrossPlot.Chart;
+
+/// <summary>Что делает мышь в области графика.</summary>
+public enum CrossPlotMode
+{
+    /// <summary>Обычный режим: мышь правит только шкалу и подписи осей.</summary>
+    Normal,
+
+    /// <summary>Зум: протяжка мышью выделяет прямоугольник, он становится диапазонами обеих осей.</summary>
+    Zoom,
+}
+
+/// <summary>
+/// Зум прямоугольником (T8, US-3, сценарий 3): в режиме Zoom пользователь протягивает мышь по области графика,
+/// при отпускании XRange и YRange становятся границами прямоугольника. Размер графика не меняется.
+/// Esc во время протяжки отменяет выделение; слишком маленький прямоугольник (меньше 5 px) не применяется.
+/// </summary>
+public partial class CrossPlot
+{
+    public static readonly StyledProperty<CrossPlotMode> ModeProperty =
+        AvaloniaProperty.Register<CrossPlot, CrossPlotMode>(nameof(Mode), CrossPlotMode.Normal, defaultBindingMode: BindingMode.TwoWay);
+
+    /// <summary>Меньше этого (по ширине или высоте, px) выделение считается случайным щелчком.</summary>
+    private const double MinZoomSize = 5;
+
+    private static readonly IBrush ZoomFill = new SolidColorBrush(Color.FromArgb(0x30, 0x1F, 0x5F, 0xA8));
+    private static readonly IPen ZoomPen = new Pen(new SolidColorBrush(Color.FromRgb(0x1F, 0x5F, 0xA8)), 1, DashStyle.Dash);
+
+    private AxisMap? _map;
+    private Point? _zoomStart;
+    private Point _zoomEnd;
+
+    public CrossPlotMode Mode
+    {
+        get => GetValue(ModeProperty);
+        set => SetValue(ModeProperty, value);
+    }
+
+    /// <summary>Идёт ли сейчас протяжка зума.</summary>
+    internal bool IsZoomSelecting => _zoomStart is not null;
+
+    /// <summary>Пиксель области графика, где лежит точка данных (x, y) — для тестов.</summary>
+    internal Point DataToScreen(double x, double y) =>
+        _map is { } map ? new Point(map.ToScreenX(x), map.ToScreenY(y)) : default;
+
+    private bool TryBeginZoom(Point p, PointerPressedEventArgs e)
+    {
+        if (Mode != CrossPlotMode.Zoom || _map is not { } map || !map.Plot.Contains(p))
+            return false;
+        _zoomStart = p;
+        _zoomEnd = p;
+        e.Pointer.Capture(this);
+        Focus();
+        return true;
+    }
+
+    private bool ContinueZoom(Point p)
+    {
+        if (_zoomStart is null || _map is not { } map)
+            return false;
+        // Прямоугольник не выходит за область графика.
+        _zoomEnd = new Point(Math.Clamp(p.X, map.Plot.Left, map.Plot.Right), Math.Clamp(p.Y, map.Plot.Top, map.Plot.Bottom));
+        InvalidateVisual();
+        return true;
+    }
+
+    private bool EndZoom(PointerReleasedEventArgs e)
+    {
+        if (_zoomStart is not { } start || _map is not { } map)
+            return false;
+        _zoomStart = null;
+        e.Pointer.Capture(null);
+        InvalidateVisual();
+
+        var rect = new Rect(start, _zoomEnd).Normalize();
+        if (rect.Width < MinZoomSize || rect.Height < MinZoomSize)
+            return true;
+
+        XRange = new AxisRange(map.ToDataX(rect.Left), map.ToDataX(rect.Right));
+        YRange = new AxisRange(map.ToDataY(rect.Bottom), map.ToDataY(rect.Top));
+        return true;
+    }
+
+    private void CancelZoom()
+    {
+        if (_zoomStart is null)
+            return;
+        _zoomStart = null;
+        InvalidateVisual();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Key == Key.Escape && IsZoomSelecting)
+        {
+            CancelZoom();
+            e.Handled = true;
+        }
+    }
+
+    private void DrawZoomRectangle(DrawingContext context)
+    {
+        if (_zoomStart is { } start)
+            context.DrawRectangle(ZoomFill, ZoomPen, new Rect(start, _zoomEnd).Normalize());
+    }
+}

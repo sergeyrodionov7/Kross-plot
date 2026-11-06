@@ -67,6 +67,8 @@ public partial class CrossPlot : Control
     static CrossPlot()
     {
         AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty, XRangeProperty, YRangeProperty);
+        // Щелчок по графику забирает фокус: так до контрола доходит Esc (отменить выделение зума).
+        FocusableProperty.OverrideDefaultValue<CrossPlot>(true);
     }
 
     /// <summary>Фон всего контрола. Нужен и для того, чтобы щелчки по пустому месту доходили до контрола.</summary>
@@ -139,6 +141,9 @@ public partial class CrossPlot : Control
 
         if (points.Count > 0)
             context.Custom(new PointsDrawOperation(bounds, plot, CacheFor(points, ColorScale), map));
+
+        _map = map;
+        DrawZoomRectangle(context);
     }
 
     /// <summary>Где лежит полоса шкалы: под подписями оси X, на всю ширину области графика.</summary>
@@ -289,6 +294,12 @@ public partial class CrossPlot : Control
         public double ToScreenX(double x) => Plot.Left + (x - X.Min) / (X.Max - X.Min) * Plot.Width;
 
         public double ToScreenY(double y) => Plot.Bottom - (y - Y.Min) / (Y.Max - Y.Min) * Plot.Height;
+
+        /// <summary>Обратный пересчёт: пиксель области графика → значение X.</summary>
+        public double ToDataX(double screenX) => X.Min + (screenX - Plot.Left) / Plot.Width * (X.Max - X.Min);
+
+        /// <summary>Обратный пересчёт: пиксель области графика → значение Y.</summary>
+        public double ToDataY(double screenY) => Y.Min + (Plot.Bottom - screenY) / Plot.Height * (Y.Max - Y.Min);
     }
 
     /// <summary>

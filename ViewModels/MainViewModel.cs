@@ -35,6 +35,26 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial AxisRange? YRange { get; set; }
 
+    /// <summary>Что делает мышь на графике: обычный режим или зум прямоугольником.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsZoomMode))]
+    public partial CrossPlotMode Mode { get; set; }
+
+    /// <summary>Включён ли зум — для кнопки-переключателя «Зум».</summary>
+    public bool IsZoomMode
+    {
+        get => Mode == CrossPlotMode.Zoom;
+        set => Mode = value ? CrossPlotMode.Zoom : CrossPlotMode.Normal;
+    }
+
+    /// <summary>Вернуть оси к подбору по данным: снова видны все точки.</summary>
+    [RelayCommand]
+    private void ResetZoom()
+    {
+        XRange = null;
+        YRange = null;
+    }
+
     [RelayCommand]
     private async Task OpenCsvAsync()
     {

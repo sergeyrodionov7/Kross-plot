@@ -130,20 +130,13 @@ public partial class CrossPlot
         return null;
     }
 
-    protected override void OnPointerMoved(PointerEventArgs e)
+    /// <summary>Щелчок по крайней подписи: открыть поле ввода. true — щелчок обработан здесь.</summary>
+    private bool TryBeginAxisEdit(Point p)
     {
-        base.OnPointerMoved(e);
-        Cursor = LabelAt(e.GetPosition(this)) is null ? Cursor.Default : new Cursor(StandardCursorType.Hand);
-    }
-
-    protected override void OnPointerPressed(PointerPressedEventArgs e)
-    {
-        base.OnPointerPressed(e);
-        if (_editing is null && LabelAt(e.GetPosition(this)) is { } label)
-        {
-            BeginEdit(label);
-            e.Handled = true;
-        }
+        if (_editing is not null || LabelAt(p) is not { } label)
+            return false;
+        BeginEdit(label);
+        return true;
     }
 
     private void BeginEdit(EditableLabel label)

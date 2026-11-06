@@ -42,7 +42,7 @@ public partial class CrossPlot : Control
         AvaloniaProperty.Register<CrossPlot, double>(nameof(FontSize), 12);
 
     public static readonly StyledProperty<ColorScale> ColorScaleProperty =
-        AvaloniaProperty.Register<CrossPlot, ColorScale>(nameof(ColorScale), ColorScale.Rainbow);
+        AvaloniaProperty.Register<CrossPlot, ColorScale>(nameof(ColorScale), ColorScale.Rainbow, defaultBindingMode: BindingMode.TwoWay);
 
     /// <summary>Высота полосы цветовой шкалы, px.</summary>
     private const double ScaleBarHeight = 14;
@@ -134,7 +134,8 @@ public partial class CrossPlot : Control
         var map = new AxisMap(plot, xAxis, yAxis);
         DrawGridAndTicks(context, plot, map, xAxis, yAxis, xLabels, yLabels);
         RememberEditableLabels(plot, map, xLabels, yLabels);
-        DrawColorScale(context, ScaleBarRect(plot, xLabels));
+        _scaleBar = ScaleBarRect(plot, xLabels);
+        DrawColorScale(context, _scaleBar);
 
         if (points.Count > 0)
             context.Custom(new PointsDrawOperation(bounds, plot, CacheFor(points, ColorScale), map));

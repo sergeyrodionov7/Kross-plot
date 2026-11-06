@@ -27,6 +27,14 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Status { get; set; } = "Откройте CSV-файл X;Y;C";
 
+    /// <summary>Диапазон оси X; null — подобрать по данным. Меняется и из графика, когда пользователь вводит крайнюю подпись.</summary>
+    [ObservableProperty]
+    public partial AxisRange? XRange { get; set; }
+
+    /// <summary>Диапазон оси Y; null — подобрать по данным.</summary>
+    [ObservableProperty]
+    public partial AxisRange? YRange { get; set; }
+
     [RelayCommand]
     private async Task OpenCsvAsync()
     {
@@ -49,6 +57,9 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             Points = await CsvPointReader.ReadAsync(stream);
+            // Новые данные — оси снова подбираются по ним, чтобы были видны все точки (US-3, сценарий 1).
+            XRange = null;
+            YRange = null;
             Status = $"{name}: загружено точек — {Points.Count}";
         }
         catch (CsvFormatException ex)

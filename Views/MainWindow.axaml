@@ -24,7 +24,7 @@
         </StackPanel>
 
         <Border Margin="12" BorderBrush="#C8C8C8" BorderThickness="1">
-            <chart:CrossPlot Points="{Binding Points}" />
+            <chart:CrossPlot Points="{Binding Points}" XRange="{Binding XRange}" YRange="{Binding YRange}" />
         </Border>
     </DockPanel>
 

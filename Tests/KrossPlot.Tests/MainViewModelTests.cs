@@ -38,4 +38,19 @@ public class MainViewModelTests
         Assert.Equal(2, vm.Points.Count);
         Assert.Equal("файл: загружено точек — 2", vm.Status);
     }
+
+    [Fact]
+    public async Task Новые_данные_сбрасывают_заданные_диапазоны_осей()
+    {
+        var vm = new MainViewModel(new FakeDialogs("1;2;3\n4;5;6\n"))
+        {
+            XRange = new Chart.AxisRange(0, 100),
+            YRange = new Chart.AxisRange(-1, 1),
+        };
+
+        await vm.OpenCsvCommand.ExecuteAsync(null);
+
+        Assert.Null(vm.XRange);
+        Assert.Null(vm.YRange);
+    }
 }

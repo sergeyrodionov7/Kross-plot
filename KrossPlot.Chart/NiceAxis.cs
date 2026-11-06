@@ -62,19 +62,47 @@ public readonly record struct NiceAxis(double Min, double Max, double Step)
         return best;
     }
 
-    /// <summary>Значения делений от Min до Max включительно. Ноль приходит точным нулём, без «−0» и хвостов вроде 1e-17.</summary>
+    /// <summary>
+    /// Деления для диапазона, который задал пользователь: края оси — ровно его значения,
+    /// внутри — круглые деления с шагом 1·2·5×10ⁿ. Пример: 3…47,3 → 3, 10, 20, 30, 40, 47,3.
+    /// </summary>
+    public static NiceAxis ForRange(AxisRange range) =>
+        new(range.Min, range.Max, NiceStep((range.Max - range.Min) / TargetDivisions));
+
+    /// <summary>
+    /// Значения делений: первое — Min, последнее — Max, между ними — кратные шагу.
+    /// Деление ближе трети шага к краю пропускается, чтобы подписи не наезжали друг на друга.
+    /// Ноль приходит точным нулём, без «−0» и хвостов вроде 1e-17.
+    /// </summary>
     public IReadOnlyList<double> Ticks()
     {
-        var count = (int)Math.Round((Max - Min) / Step);
-        var ticks = new double[count + 1];
-        for (var i = 0; i <= count; i++)
+        var ticks = new List<double> { Clean(Min) };
+        var minGap = Step / 3;
+        for (var k = Math.Ceiling(Min / Step - 1e-9); k * Step < Max - minGap; k++)
         {
-            var value = Min + i * Step;
-            ticks[i] = Math.Abs(value) < Step * 1e-9 ? 0 : Math.Round(value, Decimals + 2);
+            var value = k * Step;
+            if (value - Min > minGap)
+                ticks.Add(Clean(value));
         }
+        ticks.Add(Clean(Max));
         return ticks;
     }
 
+    private double Clean(double value) =>
+        Math.Abs(value) < Step * 1e-9 ? 0 : Math.Round(value, Decimals + 6);
+
     /// <summary>Сколько знаков после запятой нужно подписям, чтобы шаг был виден (шаг 0,5 → 1 знак, шаг 10 → 0).</summary>
     public int Decimals => Math.Max(0, (int)-Math.Floor(Math.Log10(Step) + 1e-9));
+
+    /// <summary>
+    /// Текст подписи деления. Знаков после запятой — сколько нужно шагу, а у краёв оси, заданных
+    /// пользователем, — сколько нужно самому значению (47,3 не превратится в «47»), но не больше 6.
+    /// </summary>
+    public string Format(double value, IFormatProvider culture)
+    {
+        var decimals = Decimals;
+        while (decimals < 6 && Math.Abs(Math.Round(value, decimals) - value) > Math.Abs(value) * 1e-12 + 1e-12)
+            decimals++;
+        return value.ToString("F" + decimals, culture);
+    }
 }

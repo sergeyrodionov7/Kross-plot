@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
@@ -14,15 +15,25 @@ namespace KrossPlot.Chart;
 /// <summary>
 /// Контрол кросс-плота. Рисует оси с делениями 1·2·5×10ⁿ, сетку, подписи,
 /// все точки за один проход через SkiaSharp и под графиком — цветовую шкалу значения C.
-/// Цвет точки берётся из шкалы по её C. Пока диапазоны осей подбираются по данным.
+/// Цвет точки берётся из шкалы по её C. Диапазоны осей — XRange и YRange; пока они не заданы,
+/// подбираются по данным. Крайнюю подпись оси можно щёлкнуть и ввести новое значение.
+/// Единственный дочерний элемент контрола — поле ввода, которое появляется поверх подписи.
 /// </summary>
-public class CrossPlot : Control
+public partial class CrossPlot : Control
 {
     public static readonly StyledProperty<IReadOnlyList<PlotPoint>?> PointsProperty =
         AvaloniaProperty.Register<CrossPlot, IReadOnlyList<PlotPoint>?>(nameof(Points));
 
     public static readonly StyledProperty<IBrush?> BackgroundProperty =
         AvaloniaProperty.Register<CrossPlot, IBrush?>(nameof(Background), Brushes.White);
+
+    /// <summary>Диапазон оси X; null — подобрать по данным. Привязка по умолчанию двусторонняя.</summary>
+    public static readonly StyledProperty<AxisRange?> XRangeProperty =
+        AvaloniaProperty.Register<CrossPlot, AxisRange?>(nameof(XRange), defaultBindingMode: BindingMode.TwoWay);
+
+    /// <summary>Диапазон оси Y; null — подобрать по данным. Привязка по умолчанию двусторонняя.</summary>
+    public static readonly StyledProperty<AxisRange?> YRangeProperty =
+        AvaloniaProperty.Register<CrossPlot, AxisRange?>(nameof(YRange), defaultBindingMode: BindingMode.TwoWay);
 
     public static readonly StyledProperty<IBrush> ForegroundProperty =
         AvaloniaProperty.Register<CrossPlot, IBrush>(nameof(Foreground), new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)));
@@ -55,7 +66,26 @@ public class CrossPlot : Control
 
     static CrossPlot()
     {
-        AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty);
+        AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty, XRangeProperty, YRangeProperty);
+    }
+
+    /// <summary>Фон всего контрола. Нужен и для того, чтобы щелчки по пустому месту доходили до контрола.</summary>
+    public IBrush? Background
+    {
+        get => GetValue(BackgroundProperty);
+        set => SetValue(BackgroundProperty, value);
+    }
+
+    public AxisRange? XRange
+    {
+        get => GetValue(XRangeProperty);
+        set => SetValue(XRangeProperty, value);
+    }
+
+    public AxisRange? YRange
+    {
+        get => GetValue(YRangeProperty);
+        set => SetValue(YRangeProperty, value);
     }
 
     /// <summary>Цветовая шкала значения C (1–10 опор). По умолчанию — радуга из 7 опор.</summary>
@@ -70,12 +100,6 @@ public class CrossPlot : Control
     {
         get => GetValue(PointsProperty);
         set => SetValue(PointsProperty, value);
-    }
-
-    public IBrush? Background
-    {
-        get => GetValue(BackgroundProperty);
-        set => SetValue(BackgroundProperty, value);
     }
 
     /// <summary>Цвет осей, делений и подписей.</summary>
@@ -99,7 +123,7 @@ public class CrossPlot : Control
             context.FillRectangle(background, bounds);
 
         var points = Points ?? [];
-        var (xAxis, yAxis) = AxesFor(points);
+        var (xAxis, yAxis) = AxesFor(points, XRange, YRange);
         var xLabels = Labels(xAxis);
         var yLabels = Labels(yAxis);
 
@@ -109,6 +133,7 @@ public class CrossPlot : Control
 
         var map = new AxisMap(plot, xAxis, yAxis);
         DrawGridAndTicks(context, plot, map, xAxis, yAxis, xLabels, yLabels);
+        RememberEditableLabels(plot, map, xLabels, yLabels);
         DrawColorScale(context, ScaleBarRect(plot, xLabels));
 
         if (points.Count > 0)
@@ -168,8 +193,16 @@ public class CrossPlot : Control
         context.DrawText(title, new Point(bar.Right + LabelGap, bar.Top + (bar.Height - title.Height) / 2));
     }
 
-    /// <summary>Деления по данным; без данных — оси 0…1.</summary>
-    internal static (NiceAxis X, NiceAxis Y) AxesFor(IReadOnlyList<PlotPoint> points)
+    /// <summary>
+    /// Деления осей: заданный диапазон берётся как есть, незаданный — по данным; без данных — 0…1.
+    /// </summary>
+    internal static (NiceAxis X, NiceAxis Y) AxesFor(IReadOnlyList<PlotPoint> points, AxisRange? xRange, AxisRange? yRange)
+    {
+        var (autoX, autoY) = xRange is null || yRange is null ? AutoAxes(points) : default;
+        return (xRange is { } x ? NiceAxis.ForRange(x) : autoX, yRange is { } y ? NiceAxis.ForRange(y) : autoY);
+    }
+
+    private static (NiceAxis X, NiceAxis Y) AutoAxes(IReadOnlyList<PlotPoint> points)
     {
         if (points.Count == 0)
             return (new NiceAxis(0, 1, 0.2), new NiceAxis(0, 1, 0.2));
@@ -189,12 +222,11 @@ public class CrossPlot : Control
     private (double Value, FormattedText Text)[] Labels(NiceAxis axis)
     {
         var ticks = axis.Ticks();
-        var format = "F" + axis.Decimals;
         var typeface = new Typeface(FontFamily.Default);
         var labels = new (double, FormattedText)[ticks.Count];
         for (var i = 0; i < ticks.Count; i++)
         {
-            var text = ticks[i].ToString(format, CultureInfo.CurrentCulture);
+            var text = axis.Format(ticks[i], CultureInfo.CurrentCulture);
             labels[i] = (ticks[i], new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, FontSize, Foreground));
         }
         return labels;

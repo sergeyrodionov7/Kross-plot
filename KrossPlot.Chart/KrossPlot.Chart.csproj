@@ -5,6 +5,11 @@
     <RootNamespace>KrossPlot.Chart</RootNamespace>
   </PropertyGroup>
 
+  <!-- Тестам нужен доступ к внутренним методам контрола (например, где лежит подпись оси). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="KrossPlot.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.5" />
     <PackageReference Include="Avalonia.Skia" Version="12.1.5" />

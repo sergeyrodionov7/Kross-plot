@@ -329,4 +329,48 @@ public class RecalcTests
 
         Assert.Equal(2, vm.Points.Count); // от первой работы ничего не добавилось
     }
+
+    /// <summary>Диалог-заглушка: «пользователь открыл» файл с двумя точками.</summary>
+    private sealed class TwoPointsFile : IFileDialogService
+    {
+        public Task<Stream?> OpenCsvAsync() => Task.FromResult<Stream?>(new MemoryStream("7;7;7\n8;8;8\n"u8.ToArray()));
+
+        public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
+    }
+
+    [Fact]
+    public async Task Загрузка_файла_посреди_пересоздания_останавливает_его_старые_точки_не_добавляются()
+    {
+        var time = new TestScheduler();
+        var vm = new MainViewModel(new TwoPointsFile(), null,
+            new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance),
+            ImmediateScheduler.Instance, new RecalcService(time));
+        vm.RecreateCount = "100";
+        vm.RecreateCommand.Execute(null);
+        time.AdvanceBy(TimeSpan.FromMilliseconds(1100).Ticks);
+        Assert.True(vm.IsRunning);
+
+        await vm.OpenCsvCommand.ExecuteAsync(null);
+        time.AdvanceBy(TimeSpan.FromSeconds(30).Ticks);
+
+        Assert.False(vm.IsRunning);
+        Assert.Equal([new PlotPoint(7, 7, 7), new PlotPoint(8, 8, 8)], vm.Points);
+        Assert.Null(vm.XRange); // оси снова по данным нового файла
+    }
+
+    [Fact]
+    public void Сортировка_панели_держится_пока_точки_обновляются()
+    {
+        var (vm, _) = Model();
+        vm.Points = [new(1, 1, 50), new(2, 2, 10), new(3, 3, 90)];
+        vm.Polygons = [new PlotPolygon("A", [new(0, 0), new(10, 0), new(10, 10), new(0, 10)], Avalonia.Media.Colors.Red)];
+        vm.SortByCommand.Execute(KrossPlot.ViewModels.PanelColumn.C);
+        Assert.Equal([2, 1, 3], vm.PanelRows.Select(r => r.Number));
+
+        // Пересчёт поменял C у точки 3 — порядок пересчитывается по тому же столбцу, а не сбрасывается.
+        vm.Points = [new(1, 1, 50), new(2, 2, 10), new(3, 3, 5)];
+
+        Assert.Equal([3, 2, 1], vm.PanelRows.Select(r => r.Number));
+        Assert.Equal(KrossPlot.ViewModels.PanelColumn.C, vm.SortColumn);
+    }
 }

@@ -17,9 +17,16 @@ public partial class MainViewModel : ViewModelBase
 
     public MainViewModel() : this(new NullFileDialogService()) { }
 
-    public MainViewModel(IFileDialogService dialogs)
+    /// <param name="dialogs">Диалоги открытия и сохранения файлов.</param>
+    /// <param name="clipboard">Буфер обмена для «Копировать»; не задан — копирование в память (для редактора и тестов).</param>
+    /// <param name="pointsService">Rx-сервис списка точек в полигонах; не задан — обычный.</param>
+    /// <param name="uiScheduler">Куда возвращать результаты Rx (UI-поток); не задан — текущий контекст синхронизации.</param>
+    public MainViewModel(IFileDialogService dialogs, IClipboardService? clipboard = null,
+        IPolygonPointsService? pointsService = null, System.Reactive.Concurrency.IScheduler? uiScheduler = null)
     {
         _dialogs = dialogs;
+        _clipboard = clipboard ?? new MemoryClipboardService();
+        SubscribePanel(pointsService ?? new PolygonPointsService(), uiScheduler);
     }
 
     [ObservableProperty]

@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reactive.Concurrency;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using KrossPlot.Chart;
+using KrossPlot.Services;
+using KrossPlot.Services.Scripting;
+
+namespace KrossPlot.ViewModels;
+
+/// <summary>
+/// «Пересчитать», «Пересоздать» и «Стоп» (T13, T14, US-5).
+/// Таймер, порядок точек и отмену ведёт Rx-сервис <see cref="IRecalcService"/>; модель подписывается
+/// и применяет события к точкам. Одновременно идёт не больше одной работы: новая (или загрузка файла) останавливает прежнюю —
+/// подписка прежней освобождается, и её запоздалые события до точек уже не доходят.
+/// </summary>
+public partial class MainViewModel
+{
+    private readonly IScheduler _ui;
+    private readonly IRecalcService _recalc;
+    private readonly SerialDisposable _job = new();
+
+    /// <summary>Номер работы: события старой работы, пришедшие после её остановки, отбрасываются.</summary>
+    private int _jobGeneration;
+
+    /// <summary>Текст скрипта пересчёта одной точки.</summary>
+    [ObservableProperty]
+    public partial string ScriptText { get; set; } = PointScript.Template;
+
+    /// <summary>Ошибки компиляции скрипта (пусто — ошибок нет).</summary>
+    [ObservableProperty]
+    public partial string ScriptErrors { get; set; } = "";
+
+    /// <summary>Интервал между точками, мс — общий для «Пересчитать» и «Пересоздать».</summary>
+    [ObservableProperty]
+    public partial string IntervalMs { get; set; } = "500";
+
+    /// <summary>Диапазоны и число точек для «Пересоздать» — их вводит пользователь (В8, В18).</summary>
+    [ObservableProperty]
+    public partial string RecreateXFrom { get; set; } = "0";
+
+    [ObservableProperty]
+    public partial string RecreateXTo { get; set; } = "100";
+
+    [ObservableProperty]
+    public partial string RecreateYFrom { get; set; } = "0";
+
+    [ObservableProperty]
+    public partial string RecreateYTo { get; set; } = "100";
+
+    [ObservableProperty]
+    public partial string RecreateCount { get; set; } = "1000";
+
+    /// <summary>Идёт ли сейчас пересчёт или пересоздание.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RecalculateCommand), nameof(RecreateCommand), nameof(StopCommand))]
+    public partial bool IsRunning { get; set; }
+
+    /// <summary>Точки, которые сейчас считает скрипт, — на графике их нет.</summary>
+    [ObservableProperty]
+    public partial IReadOnlySet<int> HiddenPoints { get; set; } = new HashSet<int>();
+
+    /// <summary>Пересчитать все точки скриптом, по одной, с интервалом; по кругу, пока не нажмут «Стоп».</summary>
+    [RelayCommand(CanExecute = nameof(CanRecalculate))]
+    private async Task RecalculateAsync()
+    {
+        if (!TryParseInterval(out var interval))
+            return;
+
+        // Компиляция — уже часть работы: «Стоп» во время неё отменяет запуск, «Пересчитать» второй раз нажать нельзя.
+        StopJob();
+        var generation = _jobGeneration;
+        IsRunning = true;
+        Status = "Компилирую скрипт…";
+
+        // Первая компиляция Roslyn занимает 1–3 с — не в UI-потоке.
+        var code = ScriptText;
+        var (script, errors) = await Task.Run(() => PointScript.Compile(code));
+        if (generation != _jobGeneration)
+            return; // пока компилировали, нажали «Стоп» или начали другую работу
+        if (script is null)
+        {
+            IsRunning = false;
+            ScriptErrors = string.Join("\n", errors);
+            Status = errors.Count == 1 ? $"Ошибка в скрипте: {errors[0]}" : $"Ошибок в скрипте — {errors.Count}: {errors[0]} …";
+            return;
+        }
+        ScriptErrors = "";
+
+        var total = Points.Count;
+        StartJob(_recalc.Recalculate(Points, script.RunAsync, interval), update =>
+        {
+            switch (update.Kind)
+            {
+                case PointUpdateKind.Started:
+                    HiddenPoints = new HashSet<int>(HiddenPoints) { update.Index };
+                    Status = $"Пересчёт: точка {update.Index + 1} из {total}";
+                    break;
+                case PointUpdateKind.Finished:
+                    var points = Points.ToArray();
+                    points[update.Index] = update.Point;
+                    Points = points;
+                    HiddenPoints = HiddenPoints.Where(i => i != update.Index).ToHashSet();
+                    break;
+            }
+        }, "Пересчёт");
+    }
+
+    private bool CanRecalculate() => !IsRunning && Points.Count > 0;
+
+    /// <summary>Заменить точки случайными в заданных диапазонах; появляются по одной с тем же интервалом.</summary>
+    [RelayCommand(CanExecute = nameof(CanRecreate))]
+    private void Recreate()
+    {
+        if (!TryParseInterval(out var interval) || !TryParseRecreate(out var count, out var x, out var y))
+            return;
+
+        StopJob();
+        Points = [];
+        Polygons = [];
+        // Оси сразу ставим на введённые диапазоны: иначе они «прыгали» бы с каждой новой точкой.
+        XRange = x;
+        YRange = y;
+        StartJob(_recalc.Recreate(count, x, y, interval), update =>
+        {
+            Points = [.. Points, update.Point];
+            Status = $"Пересоздание: точка {update.Index + 1} из {count}";
+        }, "Пересоздание");
+    }
+
+    private bool CanRecreate() => !IsRunning;
+
+    [RelayCommand(CanExecute = nameof(IsRunning))]
+    private void Stop()
+    {
+        StopJob();
+        Status = $"Остановлено. Точек — {Points.Count}";
+    }
+
+    /// <summary>Останавливает текущую работу: отписка отменяет идущий шаг скрипта, скрытые точки снова видны.</summary>
+    private void StopJob()
+    {
+        _jobGeneration++;
+        _job.Disposable = null;
+        IsRunning = false;
+        if (HiddenPoints.Count > 0)
+            HiddenPoints = new HashSet<int>();
+    }
+
+    private void StartJob(IObservable<PointUpdate> updates, Action<PointUpdate> apply, string what)
+    {
+        StopJob();
+        var generation = _jobGeneration;
+        IsRunning = true;
+        _job.Disposable = updates
+            .ObserveOn(_ui)
+            .Where(_ => generation == _jobGeneration)
+            .Subscribe(
+                apply,
+                error =>
+                {
+                    if (generation != _jobGeneration)
+                        return;
+                    StopJob();
+                    Status = $"{what} остановлен: {error.Message}";
+                },
+                () =>
+                {
+                    if (generation != _jobGeneration)
+                        return;
+                    StopJob();
+                    Status = $"{what}: готово, точек — {Points.Count}";
+                });
+    }
+
+    private bool TryParseInterval(out TimeSpan interval)
+    {
+        interval = default;
+        if (!int.TryParse(IntervalMs?.Trim(), out var ms) || ms is < 0 or > 3_600_000)
+        {
+            Status = "Интервал — целое число миллисекунд от 0 до 3 600 000";
+            return false;
+        }
+        interval = TimeSpan.FromMilliseconds(ms);
+        return true;
+    }
+
+    private bool TryParseRecreate(out int count, out AxisRange x, out AxisRange y)
+    {
+        count = 0;
+        x = y = default;
+        if (!int.TryParse(RecreateCount?.Trim(), out count) || count is < 1 or > CsvPointReader.MaxPoints)
+        {
+            Status = $"Число точек — от 1 до {CsvPointReader.MaxPoints}";
+            return false;
+        }
+        if (!TryRange(RecreateXFrom, RecreateXTo, "X", out x) || !TryRange(RecreateYFrom, RecreateYTo, "Y", out y))
+            return false;
+        return true;
+    }
+
+    private bool TryRange(string from, string to, string axis, out AxisRange range)
+    {
+        range = default;
+        if (!AxisRange.TryParseValue(from, out var min) || !AxisRange.TryParseValue(to, out var max))
+        {
+            Status = $"Диапазон {axis}: введите числа «от» и «до»";
+            return false;
+        }
+        if (min >= max)
+        {
+            Status = $"Диапазон {axis}: «от» должно быть меньше «до»";
+            return false;
+        }
+        range = new AxisRange(min, max);
+        return true;
+    }
+}

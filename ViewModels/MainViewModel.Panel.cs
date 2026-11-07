@@ -82,10 +82,8 @@ public partial class MainViewModel
         ? "Сортировка появится, когда будет хотя бы один полигон"
         : $"Сортировка: {SortColumn switch { PanelColumn.Number => "№", PanelColumn.Polygon => "полигон", var c => c.ToString() }} {(SortDescending ? "↓" : "↑")} — щёлкните заголовок столбца";
 
-    private void SubscribePanel(IPolygonPointsService service, IScheduler? uiScheduler)
+    private void SubscribePanel(IPolygonPointsService service, IScheduler ui)
     {
-        var ui = uiScheduler
-                 ?? (SynchronizationContext.Current is { } context ? new SynchronizationContextScheduler(context) : ImmediateScheduler.Instance);
         var points = this.WhenChanged(nameof(Points), () => Points);
         var polygons = this.WhenChanged(nameof(Polygons), () => Polygons);
         _panelSubscription = service.PointsInPolygons(points, polygons)

@@ -41,6 +41,16 @@ public partial class CrossPlot : Control
     public static readonly StyledProperty<double> FontSizeProperty =
         AvaloniaProperty.Register<CrossPlot, double>(nameof(FontSize), 12);
 
+    /// <summary>Номера точек (с 0), которые сейчас не показываются: их пересчитывает скрипт (US-5, сценарий 1).</summary>
+    public static readonly StyledProperty<IReadOnlySet<int>?> HiddenPointsProperty =
+        AvaloniaProperty.Register<CrossPlot, IReadOnlySet<int>?>(nameof(HiddenPoints));
+
+    public IReadOnlySet<int>? HiddenPoints
+    {
+        get => GetValue(HiddenPointsProperty);
+        set => SetValue(HiddenPointsProperty, value);
+    }
+
     public static readonly StyledProperty<ColorScale> ColorScaleProperty =
         AvaloniaProperty.Register<CrossPlot, ColorScale>(nameof(ColorScale), ColorScale.Rainbow, defaultBindingMode: BindingMode.TwoWay);
 
@@ -67,7 +77,7 @@ public partial class CrossPlot : Control
     static CrossPlot()
     {
         AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty, XRangeProperty, YRangeProperty,
-            PolygonsProperty, PolygonColorProperty, XTitleProperty, YTitleProperty);
+            PolygonsProperty, PolygonColorProperty, XTitleProperty, YTitleProperty, HiddenPointsProperty);
         // Щелчок по графику забирает фокус: так до контрола доходит Esc (отменить выделение зума).
         FocusableProperty.OverrideDefaultValue<CrossPlot>(true);
     }
@@ -307,12 +317,14 @@ public partial class CrossPlot : Control
 
     /// <summary>
     /// Неизменные между кадрами данные отрисовки: для каждой точки — какой кусок картинки-штампа брать и каким цветом.
-    /// Пересоздаются, только когда меняется список точек или шкала цвета.
+    /// Пересоздаются, только когда меняется список точек, шкала цвета или набор скрытых точек.
     /// </summary>
-    private sealed class PointsCache(IReadOnlyList<PlotPoint> source, ColorScale scale, SKRect[] spriteRects, SKColor[] colors)
+    private sealed class PointsCache(IReadOnlyList<PlotPoint> source, ColorScale scale, IReadOnlySet<int>? hidden,
+        SKRect[] spriteRects, SKColor[] colors)
     {
         public IReadOnlyList<PlotPoint> Source { get; } = source;
         public ColorScale Scale { get; } = scale;
+        public IReadOnlySet<int>? Hidden { get; } = hidden;
         public SKRect[] SpriteRects { get; } = spriteRects;
         public SKColor[] Colors { get; } = colors;
     }
@@ -321,7 +333,9 @@ public partial class CrossPlot : Control
 
     private PointsCache CacheFor(IReadOnlyList<PlotPoint> points, ColorScale scale)
     {
-        if (_cache is { } cache && ReferenceEquals(cache.Source, points) && ReferenceEquals(cache.Scale, scale))
+        var hidden = HiddenPoints;
+        if (_cache is { } cache && ReferenceEquals(cache.Source, points) && ReferenceEquals(cache.Scale, scale)
+            && ReferenceEquals(cache.Hidden, hidden))
             return cache;
 
         // Кусок штампа один и тот же; если поменялась только шкала, массив кусков берём из прошлого кэша.
@@ -333,7 +347,16 @@ public partial class CrossPlot : Control
             var c = scale.ColorAt(points[i].C);
             colors[i] = new SKColor(c.R, c.G, c.B);
         }
-        return _cache = new PointsCache(points, scale, rects, colors);
+        // Скрытая точка (её сейчас пересчитывает скрипт) рисуется прозрачной: штамп умножается на цвет с нулевой непрозрачностью.
+        if (hidden is not null)
+        {
+            foreach (var i in hidden)
+            {
+                if (i >= 0 && i < colors.Length)
+                    colors[i] = SKColors.Transparent;
+            }
+        }
+        return _cache = new PointsCache(points, scale, hidden, rects, colors);
     }
 
     /// <summary>

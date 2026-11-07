@@ -129,6 +129,12 @@ public sealed class PointScript
         return result;
     }
 
+    /// <summary>
+    /// Прогрев Roslyn в фоне: первая компиляция в процессе медленная (1–3 с), последующие — доли секунды.
+    /// Вызывается при запуске приложения, чтобы первое «Пересчитать» не ждало.
+    /// </summary>
+    public static Task WarmUpAsync() => Task.Run(() => Compile(Template));
+
     /// <summary>Брошенный шаг может доработать позже и упасть — его ошибку забираем, чтобы она не уронила приложение.</summary>
     private static void Abandon(Task work) =>
         _ = work.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);

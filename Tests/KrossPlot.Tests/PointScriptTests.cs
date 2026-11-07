@@ -92,10 +92,11 @@ public class PointScriptTests
     [Fact]
     public async Task Остановка_пересчёта_это_отмена_а_не_ошибка_скрипта()
     {
-        var script = Compile("while (true) { } return Point(x, y, c);");
+        // Предел шага — обычные 2 с, а остановка — через 50 мс: с таким запасом порядок не зависит от загрузки машины.
+        var (script, _) = PointScript.Compile("while (true) { } return Point(x, y, c);");
         using var stop = new CancellationTokenSource(50);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => script.RunAsync(new PlotPoint(0, 0, 0), stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => script!.RunAsync(new PlotPoint(0, 0, 0), stop.Token));
     }
 
     [Theory]

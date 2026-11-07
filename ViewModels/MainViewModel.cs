@@ -21,16 +21,23 @@ public partial class MainViewModel : ViewModelBase
     /// <param name="clipboard">Буфер обмена для «Копировать»; не задан — копирование в память (для редактора и тестов).</param>
     /// <param name="pointsService">Rx-сервис списка точек в полигонах; не задан — обычный.</param>
     /// <param name="uiScheduler">Куда возвращать результаты Rx (UI-поток); не задан — текущий контекст синхронизации.</param>
+    /// <param name="recalcService">Rx-сервис «Пересчитать» / «Пересоздать»; не задан — обычный.</param>
     public MainViewModel(IFileDialogService dialogs, IClipboardService? clipboard = null,
-        IPolygonPointsService? pointsService = null, System.Reactive.Concurrency.IScheduler? uiScheduler = null)
+        IPolygonPointsService? pointsService = null, System.Reactive.Concurrency.IScheduler? uiScheduler = null,
+        IRecalcService? recalcService = null)
     {
         _dialogs = dialogs;
         _clipboard = clipboard ?? new MemoryClipboardService();
-        SubscribePanel(pointsService ?? new PolygonPointsService(), uiScheduler);
+        _ui = uiScheduler
+              ?? (System.Threading.SynchronizationContext.Current is { } context
+                  ? new System.Reactive.Concurrency.SynchronizationContextScheduler(context)
+                  : System.Reactive.Concurrency.ImmediateScheduler.Instance);
+        _recalc = recalcService ?? new RecalcService();
+        SubscribePanel(pointsService ?? new PolygonPointsService(), _ui);
     }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ExportCsvCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCsvCommand), nameof(RecalculateCommand))]
     public partial IReadOnlyList<PlotPoint> Points { get; set; } = [];
 
     [ObservableProperty]
@@ -137,7 +144,10 @@ public partial class MainViewModel : ViewModelBase
     {
         try
         {
-            Points = await CsvPointReader.ReadAsync(stream);
+            var loaded = await CsvPointReader.ReadAsync(stream);
+            // Идущий пересчёт относится к старым точкам — останавливаем его до замены данных.
+            StopJob();
+            Points = loaded;
             // Новые данные — оси снова подбираются по ним, чтобы были видны все точки (US-3, сценарий 1).
             XRange = null;
             YRange = null;

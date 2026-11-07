@@ -21,10 +21,13 @@ public enum PointUpdateKind
 
     /// <summary>Добавлена новая точка («Пересоздать»).</summary>
     Added,
+
+    /// <summary>Скрипт упал на точке — она остаётся прежней (в Point — значения до шага), пересчёт идёт дальше.</summary>
+    Failed,
 }
 
-/// <summary>Событие пересчёта: что произошло, с какой точкой (номер в списке, с 0) и её значения.</summary>
-public sealed record PointUpdate(PointUpdateKind Kind, int Index, PlotPoint Point);
+/// <summary>Событие пересчёта: что произошло, с какой точкой (номер в списке, с 0), её значения и текст ошибки для Failed.</summary>
+public sealed record PointUpdate(PointUpdateKind Kind, int Index, PlotPoint Point, string? Error = null);
 
 /// <summary>Шаг пересчёта не удался на точке номер <see cref="Index"/> (с 0).</summary>
 public sealed class RecalcStepException(int index, Exception inner)
@@ -42,7 +45,9 @@ public interface IRecalcService
     /// <summary>
     /// «Пересчитать»: точки по очереди, по кругу — 1, 2 … N, снова 1 …, пока не отпишутся.
     /// Для каждой: Started → шаг <paramref name="step"/> → Finished; между концом одной точки и началом следующей — <paramref name="interval"/>.
-    /// Ошибка шага завершает поток с <see cref="RecalcStepException"/>.
+    /// Ошибка шага на точке — событие Failed: точка остаётся прежней, пересчёт идёт дальше (таблица краёв этапа 2, В19).
+    /// Зависание шага (<see cref="Scripting.ScriptTimeoutException"/>) завершает поток с <see cref="RecalcStepException"/>:
+    /// скрипт, зависший на одной точке, скорее всего зависнет и на остальных.
     /// </summary>
     IObservable<PointUpdate> Recalculate(IReadOnlyList<PlotPoint> points,
         Func<PlotPoint, CancellationToken, Task<PlotPoint>> step, TimeSpan interval);
@@ -80,12 +85,18 @@ public sealed class RecalcService(IScheduler? scheduler = null) : IRecalcService
         Func<PlotPoint, CancellationToken, Task<PlotPoint>> step, TimeSpan interval)
     {
         var started = Observable.Return(new PointUpdate(PointUpdateKind.Started, index, work[index]));
-        var finished = Observable.FromAsync(ct => step(work[index], ct))
-            .Catch<PlotPoint, Exception>(ex => ex is OperationCanceledException
-                ? Observable.Empty<PlotPoint>() // отписались посреди шага — это остановка, а не ошибка
-                : Observable.Throw<PlotPoint>(new RecalcStepException(index, ex)))
+        var before = work[index];
+        var finished = Observable.FromAsync(ct => step(before, ct))
             .Do(p => work[index] = p)
-            .Select(p => new PointUpdate(PointUpdateKind.Finished, index, p));
+            .Select(p => new PointUpdate(PointUpdateKind.Finished, index, p))
+            .Catch<PointUpdate, Exception>(ex => ex switch
+            {
+                // Отписались посреди шага — это остановка, а не ошибка.
+                OperationCanceledException => Observable.Empty<PointUpdate>(),
+                Scripting.ScriptTimeoutException => Observable.Throw<PointUpdate>(new RecalcStepException(index, ex)),
+                // Любая другая ошибка — только эта точка: остаётся прежней, идём дальше.
+                _ => Observable.Return(new PointUpdate(PointUpdateKind.Failed, index, before, $"Точка №{index + 1}: {ex.Message}")),
+            });
         var pause = Observable.Timer(interval, _scheduler).IgnoreElements().Select(_ => (PointUpdate)null!);
         return started.Concat(finished).Concat(pause);
     }

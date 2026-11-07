@@ -64,7 +64,7 @@ public class PointScriptTests
         var script = Compile("while (true) { x = x + 1; } return Point(x, y, c);");
         var watch = Stopwatch.StartNew();
 
-        var error = await Assert.ThrowsAsync<ScriptStepException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
+        var error = await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
 
         Assert.StartsWith("Шаг скрипта дольше", error.Message);
         Assert.InRange(watch.Elapsed, Limit, Limit + TimeSpan.FromSeconds(2));
@@ -75,7 +75,7 @@ public class PointScriptTests
     {
         var script = Compile("for (;;) { for (var i = 0; i < 10; i++) { y += i; } } return Point(x, y, c);");
 
-        await Assert.ThrowsAsync<ScriptStepException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
+        await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class PointScriptTests
         var script = Compile("System.Threading.Thread.Sleep(3000); return Point(x, y, c);");
         var watch = Stopwatch.StartNew();
 
-        await Assert.ThrowsAsync<ScriptStepException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
+        await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
 
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"ждали {watch.Elapsed}");
     }

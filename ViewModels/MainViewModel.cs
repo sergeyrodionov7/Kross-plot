@@ -14,6 +14,7 @@ namespace KrossPlot.ViewModels;
 public partial class MainViewModel : ViewModelBase
 {
     private readonly IFileDialogService _dialogs;
+    private readonly IAppLog _log;
 
     public MainViewModel() : this(new NullFileDialogService()) { }
 
@@ -22,11 +23,13 @@ public partial class MainViewModel : ViewModelBase
     /// <param name="pointsService">Rx-сервис списка точек в полигонах; не задан — обычный.</param>
     /// <param name="uiScheduler">Куда возвращать результаты Rx (UI-поток); не задан — текущий контекст синхронизации.</param>
     /// <param name="recalcService">Rx-сервис «Пересчитать» / «Пересоздать»; не задан — обычный.</param>
+    /// <param name="log">Журнал; не задан — в памяти (для редактора и тестов).</param>
     public MainViewModel(IFileDialogService dialogs, IClipboardService? clipboard = null,
         IPolygonPointsService? pointsService = null, System.Reactive.Concurrency.IScheduler? uiScheduler = null,
-        IRecalcService? recalcService = null)
+        IRecalcService? recalcService = null, IAppLog? log = null)
     {
         _dialogs = dialogs;
+        _log = log ?? new MemoryAppLog();
         _clipboard = clipboard ?? new MemoryClipboardService();
         _ui = uiScheduler
               ?? (System.Threading.SynchronizationContext.Current is { } context
@@ -124,10 +127,12 @@ public partial class MainViewModel : ViewModelBase
             await using (stream)
                 await CsvPointWriter.WriteAsync(stream, points);
             Status = $"Выгружено точек — {points.Count}";
+            _log.Info(Status);
         }
         catch (IOException ex)
         {
             Status = $"Не удалось сохранить файл: {ex.Message}";
+            _log.Error(Status);
         }
     }
 
@@ -154,11 +159,13 @@ public partial class MainViewModel : ViewModelBase
             // Полигоны рисовались по прежним данным: у нового файла другие точки и, как правило, другие диапазоны.
             Polygons = [];
             Status = $"{name}: загружено точек — {Points.Count}";
+            _log.Info(Status);
         }
         catch (CsvFormatException ex)
         {
             // Точки не трогаем: на графике остаётся то, что было до попытки загрузки.
             Status = ex.Message;
+            _log.Error($"{name}: {ex.Message}");
         }
     }
 }

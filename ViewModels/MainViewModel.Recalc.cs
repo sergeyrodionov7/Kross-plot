@@ -88,11 +88,14 @@ public partial class MainViewModel
             IsRunning = false;
             ScriptErrors = string.Join("\n", errors);
             Status = errors.Count == 1 ? $"Ошибка в скрипте: {errors[0]}" : $"Ошибок в скрипте — {errors.Count}: {errors[0]} …";
+            _log.Error("Скрипт не скомпилирован: " + string.Join("; ", errors));
             return;
         }
         ScriptErrors = "";
 
         var total = Points.Count;
+        var failed = 0;
+        _log.Info($"Пересчёт запущен: точек {total}, интервал {interval.TotalMilliseconds} мс");
         StartJob(_recalc.Recalculate(Points, script.RunAsync, interval), update =>
         {
             switch (update.Kind)
@@ -107,8 +110,15 @@ public partial class MainViewModel
                     Points = points;
                     HiddenPoints = HiddenPoints.Where(i => i != update.Index).ToHashSet();
                     break;
+                case PointUpdateKind.Failed:
+                    // Точка остаётся прежней, пересчёт идёт дальше (таблица краёв этапа 2, подтверждено в В19).
+                    failed++;
+                    HiddenPoints = HiddenPoints.Where(i => i != update.Index).ToHashSet();
+                    _log.Error(update.Error!);
+                    Status = $"{update.Error} — точка пропущена, пересчёт идёт дальше (ошибок: {failed}, подробности в журнале)";
+                    break;
             }
-        }, "Пересчёт");
+        }, "Пересчёт остановлен", "Пересчёт закончен");
     }
 
     private bool CanRecalculate() => !IsRunning && Points.Count > 0;
@@ -130,7 +140,8 @@ public partial class MainViewModel
         {
             Points = [.. Points, update.Point];
             Status = $"Пересоздание: точка {update.Index + 1} из {count}";
-        }, "Пересоздание");
+        }, "Пересоздание остановлено", "Пересоздание: готово");
+        _log.Info($"Пересоздание запущено: точек {count}, X {x.Min}…{x.Max}, Y {y.Min}…{y.Max}, интервал {interval.TotalMilliseconds} мс");
     }
 
     private bool CanRecreate() => !IsRunning;
@@ -140,6 +151,7 @@ public partial class MainViewModel
     {
         StopJob();
         Status = $"Остановлено. Точек — {Points.Count}";
+        _log.Info(Status);
     }
 
     /// <summary>Останавливает текущую работу: отписка отменяет идущий шаг скрипта, скрытые точки снова видны.</summary>
@@ -152,7 +164,9 @@ public partial class MainViewModel
             HiddenPoints = new HashSet<int>();
     }
 
-    private void StartJob(IObservable<PointUpdate> updates, Action<PointUpdate> apply, string what)
+    /// <param name="stoppedText">Начало сообщения, если работа оборвалась с ошибкой.</param>
+    /// <param name="doneText">Начало сообщения, если работа закончилась сама.</param>
+    private void StartJob(IObservable<PointUpdate> updates, Action<PointUpdate> apply, string stoppedText, string doneText)
     {
         StopJob();
         var generation = _jobGeneration;
@@ -167,14 +181,16 @@ public partial class MainViewModel
                     if (generation != _jobGeneration)
                         return;
                     StopJob();
-                    Status = $"{what} остановлен: {error.Message}";
+                    Status = $"{stoppedText}: {error.Message}";
+                    _log.Error(Status);
                 },
                 () =>
                 {
                     if (generation != _jobGeneration)
                         return;
                     StopJob();
-                    Status = $"{what}: готово, точек — {Points.Count}";
+                    Status = $"{doneText}, точек — {Points.Count}";
+                    _log.Info(Status);
                 });
     }
 

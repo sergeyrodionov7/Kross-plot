@@ -19,7 +19,8 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var window = new MainWindow();
-            var viewModel = new MainViewModel(new AvaloniaFileDialogService(window), new AvaloniaClipboardService(window));
+            var viewModel = new MainViewModel(new AvaloniaFileDialogService(window), new AvaloniaClipboardService(window),
+                log: new FileAppLog(FileAppLog.DefaultPath));
             window.DataContext = viewModel;
             desktop.MainWindow = window;
 

@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+
+namespace KrossPlot.Services;
+
+/// <summary>
+/// Журнал приложения: что загружено и выгружено, запуски и остановки пересчёта, ошибки скрипта по точкам.
+/// Нужен, чтобы после долгого пересчёта (30 000 точек при 500 мс — около 4 ч) было видно, что происходило.
+/// </summary>
+public interface IAppLog
+{
+    void Info(string message);
+
+    void Error(string message);
+}
+
+/// <summary>
+/// Журнал в файл: по строке на событие — «дата время [уровень] сообщение».
+/// Ошибка записи в журнал (нет прав, диск полон) работу приложения не прерывает.
+/// </summary>
+public sealed class FileAppLog(string path) : IAppLog
+{
+    /// <summary>Где журнал лежит по умолчанию: …/AppData/Local/Kross-plot/kross-plot.log (на Linux и macOS — ~/.local/share/Kross-plot).</summary>
+    public static string DefaultPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kross-plot", "kross-plot.log");
+
+    private readonly object _gate = new();
+
+    public string FilePath { get; } = path;
+
+    public void Info(string message) => Write("инфо", message);
+
+    public void Error(string message) => Write("ошибка", message);
+
+    private void Write(string level, string message)
+    {
+        var line = $"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} [{level}] {message}{Environment.NewLine}";
+        lock (_gate)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+                File.AppendAllText(FilePath, line);
+            }
+            catch (IOException)
+            {
+                // Журнал — вспомогательный: без него приложение должно работать дальше.
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+}
+
+/// <summary>Журнал в памяти — для визуального редактора и тестов.</summary>
+public sealed class MemoryAppLog : IAppLog
+{
+    public List<string> Lines { get; } = [];
+
+    public void Info(string message) => Lines.Add("[инфо] " + message);
+
+    public void Error(string message) => Lines.Add("[ошибка] " + message);
+}

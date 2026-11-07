@@ -32,6 +32,21 @@ public class RecalcTests
         Assert.True(condition(), "условие не выполнилось вовремя");
     }
 
+    /// <summary>
+    /// Двигает виртуальное время понемногу, пока условие не выполнится. Шаг скрипта идёт в пуле потоков,
+    /// и таймер паузы после него ставится чуть позже — сдвиг «одним махом» мог бы его опередить.
+    /// </summary>
+    private static async Task AdvanceUntil(TestScheduler time, Func<bool> condition, int timeoutMs = 10_000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!condition() && DateTime.UtcNow < deadline)
+        {
+            time.AdvanceBy(TimeSpan.FromMilliseconds(50).Ticks);
+            await Task.Delay(10);
+        }
+        Assert.True(condition(), "условие не выполнилось вовремя");
+    }
+
     [Fact]
     public void Точки_по_одной_Started_затем_Finished_и_интервал_между_точками()
     {
@@ -84,19 +99,43 @@ public class RecalcTests
     }
 
     [Fact]
-    public void Ошибка_шага_останавливает_пересчёт_с_номером_точки()
+    public void Исключение_в_точке_она_остаётся_прежней_пересчёт_идёт_дальше()
+    {
+        // Таблица краёв этапа 2 (подтверждено в В19): деление на ноль для точки 2 —
+        // точка 2 возвращается прежней, ошибка в журнал, пересчёт идёт дальше.
+        var time = new TestScheduler();
+        var events = new List<PointUpdate>();
+        Exception? error = null;
+        using var _ = new RecalcService(time).Recalculate(Golden,
+                (p, ct) => p.C == 100 ? throw new DivideByZeroException("деление на ноль") : PlusOne(p, ct), Interval)
+            .Subscribe(events.Add, e => error = e);
+
+        time.AdvanceBy(TimeSpan.FromMilliseconds(1100).Ticks);
+
+        Assert.Null(error);
+        var failed = Assert.Single(events, e => e.Kind == PointUpdateKind.Failed);
+        Assert.Equal(1, failed.Index);
+        Assert.Equal(Golden[1], failed.Point); // прежние значения
+        Assert.StartsWith("Точка №2: деление на ноль", failed.Error);
+        Assert.Contains(events, e => e.Kind == PointUpdateKind.Finished && e.Index == 2); // третья точка посчитана
+    }
+
+    [Fact]
+    public void Зависший_шаг_останавливает_весь_пересчёт_с_номером_точки()
     {
         var time = new TestScheduler();
         Exception? error = null;
         using var _ = new RecalcService(time).Recalculate(Golden,
-                (p, _) => p.C == 100 ? throw new InvalidOperationException("плохая точка") : Task.FromResult(p), Interval)
+                (p, ct) => p.C == 100
+                    ? throw new KrossPlot.Services.Scripting.ScriptTimeoutException("Шаг скрипта дольше 2 с")
+                    : PlusOne(p, ct), Interval)
             .Subscribe(_ => { }, e => error = e);
 
         time.AdvanceBy(TimeSpan.FromSeconds(2).Ticks);
 
         var step = Assert.IsType<RecalcStepException>(error);
         Assert.Equal(1, step.Index);
-        Assert.StartsWith("Точка №2: плохая точка", step.Message);
+        Assert.StartsWith("Точка №2: Шаг скрипта дольше 2 с", step.Message);
     }
 
     [Fact]
@@ -139,13 +178,37 @@ public class RecalcTests
 
     // --- Модель представления ---
 
-    private static (MainViewModel Vm, TestScheduler Time) Model()
+    private static (MainViewModel Vm, TestScheduler Time) Model() => Model(new MemoryAppLog());
+
+    private static (MainViewModel Vm, TestScheduler Time) Model(MemoryAppLog log)
     {
         var time = new TestScheduler();
         var vm = new MainViewModel(new NullFileDialogService(), null,
             new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance),
-            ImmediateScheduler.Instance, new RecalcService(time));
+            ImmediateScheduler.Instance, new RecalcService(time), log);
         return (vm, time);
+    }
+
+    [Fact]
+    public async Task Деление_на_ноль_для_точки_2_она_прежняя_ошибка_в_журнале_пересчёт_дальше()
+    {
+        var log = new MemoryAppLog();
+        var (vm, time) = Model(log);
+        vm.Points = Golden;
+        // Деление целых на ноль бросает исключение (деление вещественных дало бы бесконечность).
+        vm.ScriptText = "if (c == 100) { int zero = 0; int k = 1 / zero; } return Point(x + 1, y, c);";
+
+        await vm.RecalculateCommand.ExecuteAsync(null);
+        await Until(() => vm.Points[0].X == 2.5);
+        await AdvanceUntil(time, () => log.Lines.Any(l => l.Contains("Точка №2"))); // точка 2 падает
+        await AdvanceUntil(time, () => vm.Points[2].X == 1);                         // а точка 3 считается дальше
+
+        Assert.True(vm.IsRunning);
+        Assert.Equal(Golden[1], vm.Points[1]);        // точка 2 прежняя
+        Assert.DoesNotContain(1, vm.HiddenPoints);    // и снова видна
+        Assert.Contains(log.Lines, l => l.StartsWith("[ошибка] Точка №2: Ошибка в скрипте: DivideByZeroException"));
+        Assert.Contains(log.Lines, l => l.StartsWith("[инфо] Пересчёт запущен: точек 3"));
+        vm.StopCommand.Execute(null);
     }
 
     [Fact]

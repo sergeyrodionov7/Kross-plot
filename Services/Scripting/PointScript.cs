@@ -31,8 +31,14 @@ public sealed class ScriptGlobals
     public PlotPoint Point(double x, double y, double c) => new(x, y, c);
 }
 
-/// <summary>Ошибка шага скрипта на конкретной точке: исключение, зависание или неправильный результат.</summary>
-public sealed class ScriptStepException(string message, Exception? inner = null) : Exception(message, inner);
+/// <summary>Ошибка шага скрипта на конкретной точке: исключение или неправильный результат. Пересчёт пропускает точку и идёт дальше.</summary>
+public class ScriptStepException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>
+/// Шаг не уложился в предел времени. Это повод остановить весь пересчёт: скрипт, зависший на одной точке,
+/// скорее всего зависнет и на остальных, а ждать по 2 с на каждой бессмысленно.
+/// </summary>
+public sealed class ScriptTimeoutException(string message, Exception? inner = null) : ScriptStepException(message, inner);
 
 /// <summary>
 /// Скомпилированный скрипт пересчёта одной точки (T12, US-5, сценарий 3).
@@ -115,7 +121,7 @@ public sealed class PointScript
         {
             // TimeoutException — шаг не уложился в предел; OperationCanceledException — сработала проверка в цикле скрипта.
             Abandon(work);
-            throw new ScriptStepException($"Шаг скрипта дольше {StepLimit.TotalSeconds:0.#} с — пересчёт остановлен", ex);
+            throw new ScriptTimeoutException($"Шаг скрипта дольше {StepLimit.TotalSeconds:0.#} с — пересчёт остановлен", ex);
         }
         catch (Exception ex)
         {

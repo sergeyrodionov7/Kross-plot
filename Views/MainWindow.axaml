@@ -62,7 +62,8 @@
 
         <Border Margin="12" BorderBrush="#C8C8C8" BorderThickness="1">
             <chart:CrossPlot Points="{Binding Points}" XRange="{Binding XRange}" YRange="{Binding YRange}" Mode="{Binding Mode}"
-                             Polygons="{Binding Polygons}" PolygonColor="{Binding PolygonColor}" />
+                             Polygons="{Binding Polygons}" PolygonColor="{Binding PolygonColor}"
+                             XTitle="{Binding XTitle}" YTitle="{Binding YTitle}" />
         </Border>
     </DockPanel>
 

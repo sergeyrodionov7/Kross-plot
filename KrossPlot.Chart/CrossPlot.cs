@@ -67,7 +67,7 @@ public partial class CrossPlot : Control
     static CrossPlot()
     {
         AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty, XRangeProperty, YRangeProperty,
-            PolygonsProperty, PolygonColorProperty);
+            PolygonsProperty, PolygonColorProperty, XTitleProperty, YTitleProperty);
         // Щелчок по графику забирает фокус: так до контрола доходит Esc (отменить выделение зума).
         FocusableProperty.OverrideDefaultValue<CrossPlot>(true);
     }
@@ -137,6 +137,8 @@ public partial class CrossPlot : Control
         var map = new AxisMap(plot, xAxis, yAxis);
         DrawGridAndTicks(context, plot, map, xAxis, yAxis, xLabels, yLabels);
         RememberEditableLabels(plot, map, xLabels, yLabels);
+        DrawAxisTitles(context, bounds, plot, XLabelHeight(xLabels));
+        RememberEditableTitles();
         _scaleBar = ScaleBarRect(plot, xLabels);
         DrawColorScale(context, _scaleBar);
 
@@ -148,11 +150,13 @@ public partial class CrossPlot : Control
         context.Custom(new OverlayDrawOperation(bounds, BuildOverlay(map)));
     }
 
-    /// <summary>Где лежит полоса шкалы: под подписями оси X, на всю ширину области графика.</summary>
+    private double XLabelHeight((double, FormattedText Text)[] xLabels) =>
+        xLabels.Length > 0 ? xLabels[0].Text.Height : FontSize;
+
+    /// <summary>Где лежит полоса шкалы: под подписями и названием оси X, на всю ширину области графика.</summary>
     private Rect ScaleBarRect(Rect plot, (double, FormattedText Text)[] xLabels)
     {
-        var xLabelHeight = xLabels.Length > 0 ? xLabels[0].Text.Height : FontSize;
-        var top = plot.Bottom + TickLength + LabelGap + xLabelHeight + ScaleGap;
+        var top = plot.Bottom + TickLength + LabelGap + XLabelHeight(xLabels) + TitleGap + TitleHeight + ScaleGap;
         return new Rect(plot.Left, top, plot.Width, ScaleBarHeight);
     }
 
@@ -240,7 +244,9 @@ public partial class CrossPlot : Control
         return labels;
     }
 
-    /// <summary>Прямоугольник под точки: слева место под подписи Y, снизу — под подписи X и цветовую шкалу.</summary>
+    /// <summary>
+    /// Прямоугольник под точки: слева место под название и подписи Y, снизу — под подписи и название X и цветовую шкалу.
+    /// </summary>
     private Rect PlotArea(Rect bounds, (double, FormattedText Text)[] xLabels, (double, FormattedText Text)[] yLabels)
     {
         double yLabelWidth = 0, labelHeight = 0;
@@ -251,11 +257,12 @@ public partial class CrossPlot : Control
         }
         var lastXLabelHalf = xLabels.Length > 0 ? xLabels[^1].Text.Width / 2 : 0;
 
-        var left = Padding + yLabelWidth + LabelGap + TickLength;
-        var top = Padding + labelHeight * 1.5;          // сверху — название оси Y
-        var right = Padding + Math.Max(lastXLabelHalf, labelHeight); // справа — название оси X
+        var titleArea = TitleHeight + TitleGap;          // название оси поперёк неё
+        var left = Padding + titleArea + yLabelWidth + LabelGap + TickLength;
+        var top = Padding + labelHeight / 2;             // верхняя подпись Y выступает на полстроки
+        var right = Padding + Math.Max(lastXLabelHalf, labelHeight / 2);
         var scaleArea = ScaleGap + ScaleBarHeight + TickLength + labelHeight; // полоса шкалы и подписи под ней
-        var bottom = Padding + labelHeight + LabelGap + TickLength + scaleArea;
+        var bottom = Padding + labelHeight + LabelGap + TickLength + titleArea + scaleArea;
         return new Rect(left, top, Math.Max(0, bounds.Width - left - right), Math.Max(0, bounds.Height - top - bottom));
     }
 
@@ -281,13 +288,7 @@ public partial class CrossPlot : Control
         }
 
         context.DrawRectangle(null, axisPen, plot);
-
-        // Названия осей: «Y» над левым верхним углом, «X» справа от правого нижнего.
-        var typeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
-        var titleY = new FormattedText("Y", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, FontSize, Foreground);
-        var titleX = new FormattedText("X", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, FontSize, Foreground);
-        context.DrawText(titleY, new Point(plot.Left - titleY.Width / 2, plot.Top - titleY.Height - LabelGap));
-        context.DrawText(titleX, new Point(plot.Right + LabelGap, plot.Bottom - titleX.Height / 2));
+        // Названия осей рисует DrawAxisTitles (CrossPlot.AxisTitles.cs).
     }
 
     /// <summary>Пересчёт координат данных в пиксели области графика (ось Y направлена вверх).</summary>

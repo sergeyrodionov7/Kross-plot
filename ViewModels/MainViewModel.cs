@@ -37,6 +37,14 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial AxisRange? YRange { get; set; }
 
+    /// <summary>Название оси X; пользователь правит его щелчком по названию на графике.</summary>
+    [ObservableProperty]
+    public partial string XTitle { get; set; } = CrossPlot.DefaultXTitle;
+
+    /// <summary>Название оси Y.</summary>
+    [ObservableProperty]
+    public partial string YTitle { get; set; } = CrossPlot.DefaultYTitle;
+
     /// <summary>Что делает мышь на графике: обычный режим или зум прямоугольником.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsZoomMode), nameof(IsPolygonMode))]

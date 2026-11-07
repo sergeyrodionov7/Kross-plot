@@ -17,14 +17,16 @@ public enum AxisEnd
 }
 
 /// <summary>
-/// Ввод крайней подписи оси (T7, US-3, сценарий 2): щелчок по первой или последней подписи
-/// открывает поле ввода на её месте. Enter — применить, Esc или уход фокуса — отменить.
-/// Меняется диапазон только этой оси; размер графика при этом не меняется.
+/// Ввод крайней подписи оси (T7, US-3, сценарий 2) и названия оси: щелчок по первой или последней подписи
+/// или по названию открывает поле ввода на её месте. Enter — применить, Esc или уход фокуса — отменить.
+/// Крайняя подпись меняет диапазон только этой оси; размер графика при этом не меняется.
 /// </summary>
 public partial class CrossPlot
 {
-    /// <summary>Подпись, которую можно править: какой край оси, где она на экране и какое значение показывает.</summary>
-    private readonly record struct EditableLabel(AxisEnd End, Rect Area, double Value);
+    /// <summary>
+    /// Подпись, которую можно править: крайнее деление (какой край, значение) или название оси (<paramref name="Title"/> задан).
+    /// </summary>
+    private readonly record struct EditableLabel(AxisEnd End, Rect Area, double Value, AxisTitle? Title = null);
 
     private readonly List<EditableLabel> _editableLabels = [];
     private readonly TextBox _editor;
@@ -114,7 +116,7 @@ public partial class CrossPlot
     {
         foreach (var label in _editableLabels)
         {
-            if (label.End == end)
+            if (label.Title is null && label.End == end)
                 return label.Area;
         }
         return null;
@@ -146,7 +148,12 @@ public partial class CrossPlot
     private void BeginEdit(EditableLabel label)
     {
         _editing = label;
-        _editor.Text = label.Value.ToString("G", CultureInfo.CurrentCulture);
+        _editor.Text = label.Title switch
+        {
+            AxisTitle.X => XTitle,
+            AxisTitle.Y => YTitle,
+            _ => label.Value.ToString("G", CultureInfo.CurrentCulture),
+        };
         _editor.BorderBrush = null;
         ToolTip.SetTip(_editor, "Enter — применить, Esc — отменить");
         _editor.IsVisible = true;
@@ -167,7 +174,9 @@ public partial class CrossPlot
         }
         else if (e.Key == Key.Enter)
         {
-            var error = TryApplyAxisEdit(label.End, _editor.Text ?? "");
+            var error = label.Title is { } title
+                ? TryApplyTitleEdit(title, _editor.Text ?? "")
+                : TryApplyAxisEdit(label.End, _editor.Text ?? "");
             if (error is null)
             {
                 CancelEdit();
@@ -199,7 +208,10 @@ public partial class CrossPlot
         if (_editing is { } label)
         {
             var size = _editor.DesiredSize;
-            var width = System.Math.Max(size.Width, label.Area.Width + 24);
+            // Для названия поле пошире: в нём обычно слова, а не число.
+            var width = System.Math.Max(size.Width, System.Math.Max(label.Area.Width, label.Area.Height) + 24);
+            if (label.Title is not null)
+                width = System.Math.Max(width, 200);
             var x = System.Math.Clamp(label.Area.Center.X - width / 2, 0, System.Math.Max(0, finalSize.Width - width));
             var y = System.Math.Clamp(label.Area.Center.Y - size.Height / 2, 0, System.Math.Max(0, finalSize.Height - size.Height));
             _editor.Arrange(new Rect(x, y, width, size.Height));

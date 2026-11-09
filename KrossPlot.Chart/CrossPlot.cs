@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Avalonia;
@@ -21,9 +21,11 @@ namespace KrossPlot.Chart;
 /// </summary>
 public partial class CrossPlot : Control
 {
+    /// <summary>Точки графика; C — от 0 до 100.</summary>
     public static readonly StyledProperty<IReadOnlyList<PlotPoint>?> PointsProperty =
         AvaloniaProperty.Register<CrossPlot, IReadOnlyList<PlotPoint>?>(nameof(Points));
 
+    /// <summary>Фон контрола.</summary>
     public static readonly StyledProperty<IBrush?> BackgroundProperty =
         AvaloniaProperty.Register<CrossPlot, IBrush?>(nameof(Background), Brushes.White);
 
@@ -35,9 +37,11 @@ public partial class CrossPlot : Control
     public static readonly StyledProperty<AxisRange?> YRangeProperty =
         AvaloniaProperty.Register<CrossPlot, AxisRange?>(nameof(YRange), defaultBindingMode: BindingMode.TwoWay);
 
+    /// <summary>Цвет осей, делений и подписей.</summary>
     public static readonly StyledProperty<IBrush> ForegroundProperty =
         AvaloniaProperty.Register<CrossPlot, IBrush>(nameof(Foreground), new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)));
 
+    /// <summary>Размер шрифта подписей, px.</summary>
     public static readonly StyledProperty<double> FontSizeProperty =
         AvaloniaProperty.Register<CrossPlot, double>(nameof(FontSize), 12);
 
@@ -45,12 +49,14 @@ public partial class CrossPlot : Control
     public static readonly StyledProperty<IReadOnlySet<int>?> HiddenPointsProperty =
         AvaloniaProperty.Register<CrossPlot, IReadOnlySet<int>?>(nameof(HiddenPoints));
 
+    /// <summary>Номера точек (с 0), которые сейчас не рисуются.</summary>
     public IReadOnlySet<int>? HiddenPoints
     {
         get => GetValue(HiddenPointsProperty);
         set => SetValue(HiddenPointsProperty, value);
     }
 
+    /// <summary>Шкала цвета по C. Привязка по умолчанию двусторонняя: пользователь правит опоры под графиком.</summary>
     public static readonly StyledProperty<ColorScale> ColorScaleProperty =
         AvaloniaProperty.Register<CrossPlot, ColorScale>(nameof(ColorScale), ColorScale.Rainbow, defaultBindingMode: BindingMode.TwoWay);
 
@@ -89,12 +95,14 @@ public partial class CrossPlot : Control
         set => SetValue(BackgroundProperty, value);
     }
 
+    /// <summary>Диапазон оси X; null — подобрать по данным.</summary>
     public AxisRange? XRange
     {
         get => GetValue(XRangeProperty);
         set => SetValue(XRangeProperty, value);
     }
 
+    /// <summary>Диапазон оси Y; null — подобрать по данным.</summary>
     public AxisRange? YRange
     {
         get => GetValue(YRangeProperty);
@@ -129,6 +137,7 @@ public partial class CrossPlot : Control
         set => SetValue(FontSizeProperty, value);
     }
 
+    /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
@@ -153,7 +162,7 @@ public partial class CrossPlot : Control
         DrawColorScale(context, _scaleBar);
 
         if (points.Count > 0)
-            context.Custom(new PointsDrawOperation(bounds, plot, CacheFor(points, ColorScale), map));
+            context.Custom(new PointsDrawOperation(bounds, plot, CacheFor(points, ColorScale), map, this));
 
         _map = map;
         // Полигоны, черновик и рамка зума — второй операцией Skia, строго после точек (см. CrossPlot.Overlay.cs).
@@ -391,7 +400,16 @@ public partial class CrossPlot : Control
         }
     }
 
-    private sealed class PointsDrawOperation(Rect bounds, Rect plot, PointsCache cache, AxisMap map) : ICustomDrawOperation
+    private long _renderedFrames;
+
+    /// <summary>
+    /// Сколько раз точки графика действительно нарисованы. Разность за секунду — кадры в секунду самого графика
+    /// (замер нагрузки, US-6 и US-7). Рисование идёт в потоке отрисовки, читать можно из любого потока.
+    /// </summary>
+    public long RenderedFrames => System.Threading.Interlocked.Read(ref _renderedFrames);
+
+    private sealed class PointsDrawOperation(Rect bounds, Rect plot, PointsCache cache, AxisMap map, CrossPlot owner)
+        : ICustomDrawOperation
     {
         public Rect Bounds => bounds;
 
@@ -429,6 +447,7 @@ public partial class CrossPlot : Control
             using var paint = new SKPaint { IsAntialias = true };
             canvas.DrawAtlas(PointSprite.Image, cache.SpriteRects, transforms, cache.Colors, SKBlendMode.Modulate, paint);
             canvas.Restore();
+            System.Threading.Interlocked.Increment(ref owner._renderedFrames);
         }
     }
 }

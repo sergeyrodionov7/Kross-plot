@@ -99,14 +99,14 @@ public class ZoomTests
     }
 
     [Fact]
-    public void Сброс_масштаба_возвращает_оси_к_данным()
+    public async Task Сброс_масштаба_возвращает_оси_к_данным()
     {
-        var vm = new MainViewModel { XRange = new AxisRange(2, 6), YRange = new AxisRange(4, 8), IsZoomMode = true };
+        var vm = new MainViewModel { Chart = { XRange = new AxisRange(2, 6), YRange = new AxisRange(4, 8) }, IsZoomMode = true };
 
-        vm.ResetZoomCommand.Execute(null);
+        await vm.ResetZoomCommand.Execute();
 
-        Assert.Null(vm.XRange);
-        Assert.Null(vm.YRange);
-        Assert.Equal(CrossPlotMode.Zoom, vm.Mode); // режим зума остаётся включённым
+        Assert.Null(vm.Chart.XRange);
+        Assert.Null(vm.Chart.YRange);
+        Assert.Equal(CrossPlotMode.Zoom, vm.Chart.Mode); // режим зума остаётся включённым
     }
 }

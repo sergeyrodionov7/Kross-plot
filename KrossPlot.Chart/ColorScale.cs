@@ -16,7 +16,9 @@ public readonly record struct ColorStop(double Position, Color Color);
 /// </summary>
 public sealed class ColorScale
 {
+    /// <summary>Наименьшее число опор шкалы.</summary>
     public const int MinStops = 1;
+    /// <summary>Наибольшее число опор шкалы.</summary>
     public const int MaxStops = 10;
 
     private readonly ColorStop[] _stops;

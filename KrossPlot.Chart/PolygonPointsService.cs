@@ -2,9 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
-using KrossPlot.Chart;
 
-namespace KrossPlot.Services;
+namespace KrossPlot.Chart;
 
 /// <summary>Строка правой панели: номер точки (с 1, как в файле), её X, Y, C и имя полигона, в котором она лежит.</summary>
 public sealed record PointRef(int Number, double X, double Y, double C, string Polygon);
@@ -36,13 +35,14 @@ public sealed class PolygonPointsService(IScheduler? throttleScheduler = null, I
     private readonly IScheduler _throttle = throttleScheduler ?? DefaultScheduler.Instance;
     private readonly IScheduler _background = backgroundScheduler ?? TaskPoolScheduler.Default;
 
+    /// <inheritdoc/>
     public IObservable<IReadOnlyList<PointRef>> PointsInPolygons(
         IObservable<IReadOnlyList<PlotPoint>> points,
         IObservable<IReadOnlyList<PlotPolygon>> polygons) =>
-        points.CombineLatest(polygons, (p, g) => (Points: p, Polygons: g))
+        // Switch вызываем явно из Rx.NET: у ReactiveUI.Binding есть одноимённое расширение, и короткая запись неоднозначна.
+        Observable.Switch(points.CombineLatest(polygons, (p, g) => (Points: p, Polygons: g))
             .Throttle(Quiet, _throttle)
-            .Select(input => Observable.Start(() => Compute(input.Points, input.Polygons), _background))
-            .Switch();
+            .Select(input => Observable.Start(() => Compute(input.Points, input.Polygons), _background)));
 
     /// <summary>Сам расчёт — чистая функция, её удобно проверять отдельно.</summary>
     public static IReadOnlyList<PointRef> Compute(IReadOnlyList<PlotPoint> points, IReadOnlyList<PlotPolygon> polygons)

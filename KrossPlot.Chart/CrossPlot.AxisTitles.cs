@@ -9,7 +9,9 @@ namespace KrossPlot.Chart;
 /// <summary>Название какой оси правит пользователь.</summary>
 public enum AxisTitle
 {
+    /// <summary>Ось X.</summary>
     X,
+    /// <summary>Ось Y.</summary>
     Y,
 }
 
@@ -20,15 +22,19 @@ public enum AxisTitle
 /// </summary>
 public partial class CrossPlot
 {
+    /// <summary>Название оси X по умолчанию (и после ввода пустого названия).</summary>
     public const string DefaultXTitle = "X";
+    /// <summary>Название оси Y по умолчанию (и после ввода пустого названия).</summary>
     public const string DefaultYTitle = "Y";
 
     /// <summary>Самое длинное название; длиннее не принимается — оно бы не поместилось вдоль оси.</summary>
     public const int MaxTitleLength = 80;
 
+    /// <summary>Название оси X. Привязка по умолчанию двусторонняя: пользователь правит его щелчком.</summary>
     public static readonly StyledProperty<string> XTitleProperty =
         AvaloniaProperty.Register<CrossPlot, string>(nameof(XTitle), DefaultXTitle, defaultBindingMode: BindingMode.TwoWay);
 
+    /// <summary>Название оси Y. Привязка по умолчанию двусторонняя.</summary>
     public static readonly StyledProperty<string> YTitleProperty =
         AvaloniaProperty.Register<CrossPlot, string>(nameof(YTitle), DefaultYTitle, defaultBindingMode: BindingMode.TwoWay);
 

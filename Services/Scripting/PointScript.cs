@@ -105,8 +105,11 @@ public sealed class PointScript
         step.CancelAfter(StepLimit);
         var globals = new ScriptGlobals { x = point.X, y = point.Y, c = point.C, __ct = step.Token };
 
-        // Скрипт выполняется в пуле потоков: даже если он не проверяет отмену, мы не ждём его дольше предела.
-        var work = Task.Run(() => _run(globals, step.Token), CancellationToken.None);
+        // Шаг идёт в своём потоке, а не в общем пуле: зависший скрипт (Sleep, цикл без проверок) держит только свой поток.
+        // В общем пуле он отнимал бы потоки у таймеров — и у предела шага, и у Rx-конвейеров приложения
+        // (на двух ядрах CI таймер предела из-за этого опаздывал на секунды). Мы не ждём шаг дольше предела в любом случае.
+        var work = Task.Factory.StartNew(() => _run(globals, step.Token), CancellationToken.None,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
         PlotPoint result;
         try
         {
@@ -119,8 +122,12 @@ public sealed class PointScript
         }
         catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
         {
-            // TimeoutException — шаг не уложился в предел; OperationCanceledException — сработала проверка в цикле скрипта.
             Abandon(work);
+            // Предел шага и «Стоп» могли сработать одновременно (при загруженном пуле потоков таймеры опаздывают).
+            // Нажатый «Стоп» побеждает: пересчёт остановил пользователь, ошибки скрипта нет.
+            if (cancel.IsCancellationRequested)
+                throw new OperationCanceledException(cancel);
+            // TimeoutException — шаг не уложился в предел; OperationCanceledException — сработала проверка в цикле скрипта.
             throw new ScriptTimeoutException($"Шаг скрипта дольше {StepLimit.TotalSeconds:0.#} с — пересчёт остановлен", ex);
         }
         catch (Exception ex)

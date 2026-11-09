@@ -12,12 +12,11 @@ namespace KrossPlot.Tests;
 public class WindowLayoutTests
 {
     [AvaloniaFact]
-    public void Свернуть_панель_график_шире_на_её_ширину_диапазоны_осей_прежние()
+    public async Task Свернуть_панель_график_шире_на_её_ширину_диапазоны_осей_прежние()
     {
         var vm = new MainViewModel(new NullFileDialogService())
         {
-            Points = [new PlotPoint(0, 0, 0), new PlotPoint(10, 10, 100)],
-            XRange = new AxisRange(2, 8),
+            Chart = { Points = [new PlotPoint(0, 0, 0), new PlotPoint(10, 10, 100)], XRange = new AxisRange(2, 8) },
         };
         var window = new MainWindow { Width = 1200, Height = 800, DataContext = vm };
         window.Show();
@@ -25,16 +24,16 @@ public class WindowLayoutTests
         var plot = window.GetLogicalDescendants().OfType<CrossPlot>().Single();
         var openWidth = plot.Bounds.Width;
 
-        vm.TogglePanelCommand.Execute(null);
+        await vm.TogglePanelCommand.Execute();
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         var closedWidth = plot.Bounds.Width;
 
         // Панель — 340 px, вместо неё остаётся узкая кнопка «◀ Точки».
         Assert.InRange(closedWidth - openWidth, 250, 340);
-        Assert.Equal(new AxisRange(2, 8), vm.XRange);
+        Assert.Equal(new AxisRange(2, 8), vm.Chart.XRange);
 
-        vm.TogglePanelCommand.Execute(null);
+        await vm.TogglePanelCommand.Execute();
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         Assert.Equal(openWidth, plot.Bounds.Width);

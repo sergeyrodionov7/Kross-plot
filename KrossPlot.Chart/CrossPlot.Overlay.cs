@@ -75,9 +75,10 @@ public partial class CrossPlot
             var plot = scene.Plot;
             canvas.ClipRect(new SKRect((float)plot.Left, (float)plot.Top, (float)plot.Right, (float)plot.Bottom));
 
-            using var font = new SKFont(SKTypeface.FromFamilyName(null, SKFontStyle.Bold), scene.FontSize);
             foreach (var polygon in scene.Polygons)
             {
+                // Шрифт подбираем под имя: на Linux системный шрифт бывает без кириллицы.
+                using var font = new SKFont(NameTypeface.For(polygon.Name), scene.FontSize);
                 using var path = new SKPath();
                 path.AddPoly(polygon.Points, close: true);
                 using var fill = new SKPaint { Color = polygon.Color.WithAlpha(PolygonFillAlpha), IsAntialias = true };

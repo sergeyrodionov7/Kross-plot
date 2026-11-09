@@ -16,8 +16,7 @@ public class WindowLayoutTests
     {
         var vm = new MainViewModel(new NullFileDialogService())
         {
-            Points = [new PlotPoint(0, 0, 0), new PlotPoint(10, 10, 100)],
-            XRange = new AxisRange(2, 8),
+            Chart = { Points = [new PlotPoint(0, 0, 0), new PlotPoint(10, 10, 100)], XRange = new AxisRange(2, 8) },
         };
         var window = new MainWindow { Width = 1200, Height = 800, DataContext = vm };
         window.Show();
@@ -32,7 +31,7 @@ public class WindowLayoutTests
 
         // Панель — 340 px, вместо неё остаётся узкая кнопка «◀ Точки».
         Assert.InRange(closedWidth - openWidth, 250, 340);
-        Assert.Equal(new AxisRange(2, 8), vm.XRange);
+        Assert.Equal(new AxisRange(2, 8), vm.Chart.XRange);
 
         await vm.TogglePanelCommand.Execute();
         Dispatcher.UIThread.RunJobs();

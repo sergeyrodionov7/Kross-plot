@@ -61,10 +61,6 @@ public partial class MainViewModel
     [Reactive]
     public partial bool IsRunning { get; set; }
 
-    /// <summary>Точки, которые сейчас считает скрипт, — на графике их нет.</summary>
-    [Reactive]
-    public partial IReadOnlySet<int> HiddenPoints { get; set; } = new HashSet<int>();
-
     /// <summary>Пересчитать все точки скриптом, по одной, с интервалом; по кругу, пока не нажмут «Стоп».</summary>
     public ReactiveCommand<RxVoid, RxVoid> RecalculateCommand { get; private set; } = null!;
 
@@ -113,27 +109,27 @@ public partial class MainViewModel
         }
         ScriptErrors = "";
 
-        var total = Points.Count;
+        var total = Chart.Points.Count;
         var failed = 0;
         _log.Info($"Пересчёт запущен: точек {total}, интервал {interval.TotalMilliseconds} мс");
-        StartJob(_recalc.Recalculate(Points, script.RunAsync, interval), update =>
+        StartJob(_recalc.Recalculate(Chart.Points, script.RunAsync, interval), update =>
         {
             switch (update.Kind)
             {
                 case PointUpdateKind.Started:
-                    HiddenPoints = new HashSet<int>(HiddenPoints) { update.Index };
+                    Chart.HiddenPoints = new HashSet<int>(Chart.HiddenPoints) { update.Index };
                     Status = $"Пересчёт: точка {update.Index + 1} из {total}";
                     break;
                 case PointUpdateKind.Finished:
-                    var points = Points.ToArray();
+                    var points = Chart.Points.ToArray();
                     points[update.Index] = update.Point;
-                    Points = points;
-                    HiddenPoints = HiddenPoints.Where(i => i != update.Index).ToHashSet();
+                    Chart.Points = points;
+                    Chart.HiddenPoints = Chart.HiddenPoints.Where(i => i != update.Index).ToHashSet();
                     break;
                 case PointUpdateKind.Failed:
                     // Точка остаётся прежней, пересчёт идёт дальше (таблица краёв этапа 2, подтверждено в В19).
                     failed++;
-                    HiddenPoints = HiddenPoints.Where(i => i != update.Index).ToHashSet();
+                    Chart.HiddenPoints = Chart.HiddenPoints.Where(i => i != update.Index).ToHashSet();
                     _log.Error(update.Error!);
                     Status = $"{update.Error} — точка пропущена, пересчёт идёт дальше (ошибок: {failed}, подробности в журнале)";
                     break;
@@ -147,14 +143,14 @@ public partial class MainViewModel
             return;
 
         StopJob();
-        Points = [];
-        Polygons = [];
+        Chart.Points = [];
+        Chart.Polygons = [];
         // Оси сразу ставим на введённые диапазоны: иначе они «прыгали» бы с каждой новой точкой.
-        XRange = x;
-        YRange = y;
+        Chart.XRange = x;
+        Chart.YRange = y;
         StartJob(_recalc.Recreate(count, x, y, interval), update =>
         {
-            Points = [.. Points, update.Point];
+            Chart.Points = [.. Chart.Points, update.Point];
             Status = $"Пересоздание: точка {update.Index + 1} из {count}";
         }, "Пересоздание остановлено", "Пересоздание: готово");
         _log.Info($"Пересоздание запущено: точек {count}, X {x.Min}…{x.Max}, Y {y.Min}…{y.Max}, интервал {interval.TotalMilliseconds} мс");
@@ -163,7 +159,7 @@ public partial class MainViewModel
     private void Stop()
     {
         StopJob();
-        Status = $"Остановлено. Точек — {Points.Count}";
+        Status = $"Остановлено. Точек — {Chart.Points.Count}";
         _log.Info(Status);
     }
 
@@ -173,8 +169,8 @@ public partial class MainViewModel
         _jobGeneration++;
         _job.Disposable = null;
         IsRunning = false;
-        if (HiddenPoints.Count > 0)
-            HiddenPoints = new HashSet<int>();
+        if (Chart.HiddenPoints.Count > 0)
+            Chart.HiddenPoints = new HashSet<int>();
     }
 
     /// <param name="stoppedText">Начало сообщения, если работа оборвалась с ошибкой.</param>
@@ -202,7 +198,7 @@ public partial class MainViewModel
                     if (generation != _jobGeneration)
                         return;
                     StopJob();
-                    Status = $"{doneText}, точек — {Points.Count}";
+                    Status = $"{doneText}, точек — {Chart.Points.Count}";
                     _log.Info(Status);
                 });
     }

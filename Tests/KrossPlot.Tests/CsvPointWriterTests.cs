@@ -83,7 +83,7 @@ public class CsvPointWriterTests
         var vm = new MainViewModel(dialogs);
         Assert.False(((ICommand)vm.ExportCsvCommand).CanExecute(null));
 
-        vm.Points = [new(1.5, 2, 40), new(0, 0, 0)];
+        vm.Chart.Points = [new(1.5, 2, 40), new(0, 0, 0)];
         Assert.True(((ICommand)vm.ExportCsvCommand).CanExecute(null));
         await vm.ExportCsvCommand.Execute();
 

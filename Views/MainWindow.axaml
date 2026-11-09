@@ -1,8 +1,7 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:KrossPlot.ViewModels"
         xmlns:chart="using:KrossPlot.Chart"
-        xmlns:services="using:KrossPlot.Services"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
@@ -32,7 +31,7 @@
             <Button ToolTip.Tip="Цвет следующего полигона">
                 <Border Width="18" Height="18" CornerRadius="3" BorderBrush="#666" BorderThickness="1">
                     <Border.Background>
-                        <SolidColorBrush Color="{Binding PolygonColor}" />
+                        <SolidColorBrush Color="{Binding Chart.PolygonColor}" />
                     </Border.Background>
                 </Border>
                 <Button.Flyout>
@@ -133,7 +132,7 @@
                 </DockPanel>
 
                 <!-- Полигоны: цвет, имя и кнопка удаления. -->
-                <ItemsControl DockPanel.Dock="Top" Margin="0,8,0,0" ItemsSource="{Binding Polygons}">
+                <ItemsControl DockPanel.Dock="Top" Margin="0,8,0,0" ItemsSource="{Binding Chart.Polygons}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
@@ -184,7 +183,7 @@
                         </Style>
                     </ListBox.Styles>
                     <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="services:PointRef">
+                        <DataTemplate x:DataType="chart:PointRef">
                             <Grid ColumnDefinitions="52,74,74,52,*">
                                 <TextBlock Grid.Column="0" Margin="4,0" Text="{Binding Number}" />
                                 <TextBlock Grid.Column="1" Margin="4,0" Text="{Binding X, StringFormat={}{0:G6}}" />
@@ -199,10 +198,11 @@
         </Border>
 
         <Border Margin="12" BorderBrush="#C8C8C8" BorderThickness="1">
-            <chart:CrossPlot Points="{Binding Points}" XRange="{Binding XRange}" YRange="{Binding YRange}" Mode="{Binding Mode}"
-                             Polygons="{Binding Polygons}" PolygonColor="{Binding PolygonColor}"
-                             XTitle="{Binding XTitle}" YTitle="{Binding YTitle}"
-                             HiddenPoints="{Binding HiddenPoints}" />
+            <!-- Все свойства графика — из модели библиотеки CrossPlotModel (ADR-2): она источник правды. -->
+            <chart:CrossPlot Points="{Binding Chart.Points}" XRange="{Binding Chart.XRange}" YRange="{Binding Chart.YRange}"
+                             Mode="{Binding Chart.Mode}" Polygons="{Binding Chart.Polygons}" PolygonColor="{Binding Chart.PolygonColor}"
+                             XTitle="{Binding Chart.XTitle}" YTitle="{Binding Chart.YTitle}"
+                             HiddenPoints="{Binding Chart.HiddenPoints}" ColorScale="{Binding Chart.ColorScale}" />
         </Border>
     </DockPanel>
 

@@ -83,7 +83,7 @@ public class PolygonPointsTests
         // Всё мгновенно: и затишье, и фон, и возврат в UI-поток.
         var vm = new MainViewModel(new NullFileDialogService(), clipboard,
             new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance), ImmediateScheduler.Instance);
-        vm.Points = [new(2, 2, 40), new(4, 2, 55), new(5, 5, 10), new(1, 3, 90)];
+        vm.Chart.Points = [new(2, 2, 40), new(4, 2, 55), new(5, 5, 10), new(1, 3, 90)];
         return vm;
     }
 
@@ -101,7 +101,7 @@ public class PolygonPointsTests
     public async Task Сортировка_по_C_по_возрастанию_и_повторным_щелчком_по_убыванию()
     {
         var vm = PanelModel();
-        vm.Polygons = [A];
+        vm.Chart.Polygons = [A];
 
         await vm.SortByCommand.Execute(PanelColumn.C);
         Assert.Equal([1, 2, 4], vm.PanelRows.Select(r => r.Number));      // C: 40, 55, 90
@@ -115,8 +115,8 @@ public class PolygonPointsTests
     {
         var clipboard = new MemoryClipboardService();
         var vm = PanelModel(clipboard);
-        vm.Polygons = [A];
-        vm.Points = [new(2, 2, 40), new(4, 2, 55)];
+        vm.Chart.Polygons = [A];
+        vm.Chart.Points = [new(2, 2, 40), new(4, 2, 55)];
 
         await vm.CopyPanelCommand.Execute();
 
@@ -127,13 +127,13 @@ public class PolygonPointsTests
     public async Task Удаление_полигона_из_панели_возвращает_все_точки_и_сбрасывает_сортировку()
     {
         var vm = PanelModel();
-        vm.Polygons = [A];
+        vm.Chart.Polygons = [A];
         await vm.SortByCommand.Execute(PanelColumn.C);
         await vm.SortByCommand.Execute(PanelColumn.C);
 
-        await vm.DeletePolygonCommand.Execute(vm.Polygons[0]);
+        await vm.DeletePolygonCommand.Execute(vm.Chart.Polygons[0]);
 
-        Assert.Empty(vm.Polygons);
+        Assert.Empty(vm.Chart.Polygons);
         Assert.Equal([1, 2, 3, 4], vm.PanelRows.Select(r => r.Number));
         Assert.Equal(PanelColumn.Number, vm.SortColumn);
     }

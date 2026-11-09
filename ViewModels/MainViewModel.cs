@@ -41,23 +41,24 @@ public partial class MainViewModel : ViewModelBase
                   ? new System.Reactive.Concurrency.SynchronizationContextScheduler(context)
                   : System.Reactive.Concurrency.ImmediateScheduler.Instance);
         _recalc = recalcService ?? new RecalcService();
+        Chart = new CrossPlotModel(pointsService, _ui);
 
         // Производные свойства: при изменении исходного сообщаем и о зависимом.
-        this.WhenAnyValue(x => x.Mode).Subscribe(_ =>
+        Chart.WhenAnyValue(x => x.Mode).Subscribe(_ =>
         {
             this.RaisePropertyChanged(nameof(IsZoomMode));
             this.RaisePropertyChanged(nameof(IsPolygonMode));
         });
 
-        var hasPoints = this.WhenAnyValue(x => x.Points, p => p.Count > 0);
-        SetPolygonColorCommand = ReactiveCommand.Create<Color>(color => PolygonColor = color);
-        ResetZoomCommand = ReactiveCommand.Create(ResetZoom);
+        var hasPoints = Chart.WhenAnyValue(x => x.Points, p => p.Count > 0);
+        SetPolygonColorCommand = ReactiveCommand.Create<Color>(color => Chart.PolygonColor = color);
+        ResetZoomCommand = ReactiveCommand.Create(Chart.ResetAxes);
         OpenCsvCommand = ReactiveCommand.CreateFromTask(OpenCsvAsync);
         ExportCsvCommand = ReactiveCommand.CreateFromTask(ExportCsvAsync, hasPoints);
 
         CreatePanelCommands();
         CreateRecalcCommands(hasPoints);
-        SubscribePanel(pointsService ?? new PolygonPointsService(), _ui);
+        SubscribePanel();
 
         // Необработанная ошибка команды не должна ронять приложение: показываем её в строке состояния и пишем в журнал.
         Observable.Merge(OpenCsvCommand.ThrownExceptions, ExportCsvCommand.ThrownExceptions, CopyPanelCommand.ThrownExceptions,
@@ -69,53 +70,27 @@ public partial class MainViewModel : ViewModelBase
             });
     }
 
-    [Reactive]
-    public partial IReadOnlyList<PlotPoint> Points { get; set; } = [];
+    /// <summary>
+    /// Модель графика из библиотеки: точки, полигоны, оси, названия, режим. XAML привязывает к ней контрол CrossPlot.
+    /// </summary>
+    public CrossPlotModel Chart { get; }
 
     [Reactive]
     public partial string Status { get; set; } = "Откройте CSV-файл X;Y;C";
 
-    /// <summary>Диапазон оси X; null — подобрать по данным. Меняется и из графика, когда пользователь вводит крайнюю подпись.</summary>
-    [Reactive]
-    public partial AxisRange? XRange { get; set; }
-
-    /// <summary>Диапазон оси Y; null — подобрать по данным.</summary>
-    [Reactive]
-    public partial AxisRange? YRange { get; set; }
-
-    /// <summary>Название оси X; пользователь правит его щелчком по названию на графике.</summary>
-    [Reactive]
-    public partial string XTitle { get; set; } = CrossPlot.DefaultXTitle;
-
-    /// <summary>Название оси Y.</summary>
-    [Reactive]
-    public partial string YTitle { get; set; } = CrossPlot.DefaultYTitle;
-
-    /// <summary>Что делает мышь на графике: обычный режим или зум прямоугольником.</summary>
-    [Reactive]
-    public partial CrossPlotMode Mode { get; set; }
-
     /// <summary>Включён ли зум — для кнопки-переключателя «Зум».</summary>
     public bool IsZoomMode
     {
-        get => Mode == CrossPlotMode.Zoom;
-        set => Mode = value ? CrossPlotMode.Zoom : CrossPlotMode.Normal;
+        get => Chart.Mode == CrossPlotMode.Zoom;
+        set => Chart.Mode = value ? CrossPlotMode.Zoom : CrossPlotMode.Normal;
     }
 
     /// <summary>Включено ли рисование полигона — для кнопки-переключателя «Выделить полигон».</summary>
     public bool IsPolygonMode
     {
-        get => Mode == CrossPlotMode.Polygon;
-        set => Mode = value ? CrossPlotMode.Polygon : CrossPlotMode.Normal;
+        get => Chart.Mode == CrossPlotMode.Polygon;
+        set => Chart.Mode = value ? CrossPlotMode.Polygon : CrossPlotMode.Normal;
     }
-
-    /// <summary>Готовые полигоны. График добавляет и удаляет их сам, сюда приходит новый список.</summary>
-    [Reactive]
-    public partial IReadOnlyList<PlotPolygon> Polygons { get; set; } = [];
-
-    /// <summary>Цвет следующего полигона.</summary>
-    [Reactive]
-    public partial Color PolygonColor { get; set; } = Color.Parse("#FF8000");
 
     /// <summary>Цвета, из которых выбирают цвет полигона.</summary>
     public IReadOnlyList<Color> PolygonColors => ChartPalette.Colors;
@@ -129,12 +104,6 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>Выгружает текущие точки (в том числе пересчитанные) в CSV. Недоступна, пока точек нет.</summary>
     public ReactiveCommand<RxVoid, RxVoid> ExportCsvCommand { get; }
-
-    private void ResetZoom()
-    {
-        XRange = null;
-        YRange = null;
-    }
 
     private async Task OpenCsvAsync()
     {
@@ -151,7 +120,7 @@ public partial class MainViewModel : ViewModelBase
         if (stream is null)
             return;
         // Берём список один раз: если точки поменяются во время записи, в файл всё равно попадёт один целый набор.
-        var points = Points;
+        var points = Chart.Points;
         try
         {
             await using (stream)
@@ -180,13 +149,12 @@ public partial class MainViewModel : ViewModelBase
             var loaded = await CsvPointReader.ReadAsync(stream);
             // Идущий пересчёт относится к старым точкам — останавливаем его до замены данных.
             StopJob();
-            Points = loaded;
+            Chart.Points = loaded;
             // Новые данные — оси снова подбираются по ним, чтобы были видны все точки (US-3, сценарий 1).
-            XRange = null;
-            YRange = null;
+            Chart.ResetAxes();
             // Полигоны рисовались по прежним данным: у нового файла другие точки и, как правило, другие диапазоны.
-            Polygons = [];
-            Status = $"{name}: загружено точек — {Points.Count}";
+            Chart.Polygons = [];
+            Status = $"{name}: загружено точек — {loaded.Count}";
             _log.Info(Status);
         }
         catch (CsvFormatException ex)

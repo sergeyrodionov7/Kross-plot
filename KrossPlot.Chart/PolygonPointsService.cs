@@ -2,9 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
-using KrossPlot.Chart;
 
-namespace KrossPlot.Services;
+namespace KrossPlot.Chart;
 
 /// <summary>Строка правой панели: номер точки (с 1, как в файле), её X, Y, C и имя полигона, в котором она лежит.</summary>
 public sealed record PointRef(int Number, double X, double Y, double C, string Polygon);

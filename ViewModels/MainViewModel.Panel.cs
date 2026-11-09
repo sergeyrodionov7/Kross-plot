@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RxVoid = ReactiveUI.Primitives.RxVoid;
-using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
 using KrossPlot.Chart;
@@ -25,13 +24,12 @@ public enum PanelColumn
 
 /// <summary>
 /// Правая панель (T11, US-4, сценарии 1, 3, 4, 5): точки в полигонах — номер, X, Y, C, полигон.
-/// Список считает Rx-сервис; модель только подписывается и сортирует готовый список.
+/// Список считает модель графика (CrossPlotModel.PointsInPolygons); здесь только сортировка готового списка.
 /// Сортировка доступна, только когда есть полигоны; «Копировать» кладёт показанные строки в буфер как CSV «номер;X;Y;C».
 /// </summary>
 public partial class MainViewModel
 {
     private readonly IClipboardService _clipboard;
-    private IDisposable? _panelSubscription;
     private IReadOnlyList<PointRef> _computedRows = [];
 
     /// <summary>Строки панели в показанном порядке.</summary>
@@ -51,7 +49,7 @@ public partial class MainViewModel
     public partial bool SortDescending { get; set; }
 
     /// <summary>Есть ли полигоны: без них сортировки нет, а в панели все точки.</summary>
-    public bool HasPolygons => Polygons.Count > 0;
+    public bool HasPolygons => Chart.Polygons.Count > 0;
 
     /// <summary>Заголовок панели: что в ней сейчас и сколько.</summary>
     public string PanelTitle => HasPolygons
@@ -79,7 +77,7 @@ public partial class MainViewModel
 
     private void CreatePanelCommands()
     {
-        this.WhenAnyValue(x => x.Polygons).Subscribe(polygons =>
+        Chart.WhenAnyValue(x => x.Polygons).Subscribe(polygons =>
         {
             this.RaisePropertyChanged(nameof(HasPolygons));
             this.RaisePropertyChanged(nameof(PanelTitle));
@@ -92,33 +90,33 @@ public partial class MainViewModel
             }
         });
         this.WhenAnyValue(x => x.PanelRows).Subscribe(_ => this.RaisePropertyChanged(nameof(PanelTitle)));
-        this.WhenAnyValue(x => x.SortColumn, x => x.SortDescending).Subscribe(_ => this.RaisePropertyChanged(nameof(SortText)));
+        // Любая смена сортировки сразу пересортировывает список — в том числе сброс при удалении всех полигонов.
+        // Порядок подписок тогда неважен: список и сортировка сходятся, кто бы ни сработал первым.
+        this.WhenAnyValue(x => x.SortColumn, x => x.SortDescending).Subscribe(_ =>
+        {
+            this.RaisePropertyChanged(nameof(SortText));
+            ApplySort();
+        });
 
-        SortByCommand = ReactiveCommand.Create<PanelColumn>(SortBy, this.WhenAnyValue(x => x.Polygons, p => p.Count > 0));
+        SortByCommand = ReactiveCommand.Create<PanelColumn>(SortBy, Chart.WhenAnyValue(x => x.Polygons, p => p.Count > 0));
         CopyPanelCommand = ReactiveCommand.CreateFromTask(CopyPanelAsync);
         DeletePolygonCommand = ReactiveCommand.Create<PlotPolygon>(polygon =>
-            Polygons = Polygons.Where(p => !ReferenceEquals(p, polygon)).ToArray());
+            Chart.Polygons = Chart.Polygons.Where(p => !ReferenceEquals(p, polygon)).ToArray());
         TogglePanelCommand = ReactiveCommand.Create(() => { IsPanelOpen = !IsPanelOpen; });
     }
 
-    private void SubscribePanel(IPolygonPointsService service, IScheduler ui)
-    {
-        var points = this.WhenAnyValue(x => x.Points);
-        var polygons = this.WhenAnyValue(x => x.Polygons);
-        _panelSubscription = service.PointsInPolygons(points, polygons)
-            .ObserveOn(ui)
-            .Subscribe(rows =>
-            {
-                _computedRows = rows;
-                ApplySort();
-            });
-    }
+    /// <summary>Список считает модель графика; здесь только сортируем готовые строки.</summary>
+    private void SubscribePanel() =>
+        Chart.WhenAnyValue(x => x.PointsInPolygons).Subscribe(rows =>
+        {
+            _computedRows = rows;
+            ApplySort();
+        });
 
     private void SortBy(PanelColumn column)
     {
         SortDescending = SortColumn == column && !SortDescending;
         SortColumn = column;
-        ApplySort();
     }
 
     private void ApplySort()

@@ -177,8 +177,8 @@ public class PolygonDrawingTests
         await vm.SetPolygonColorCommand.Execute(Colors.Blue);
         vm.IsPolygonMode = true;
 
-        Assert.Equal(Colors.Blue, vm.PolygonColor);
-        Assert.Equal(CrossPlotMode.Polygon, vm.Mode);
+        Assert.Equal(Colors.Blue, vm.Chart.PolygonColor);
+        Assert.Equal(CrossPlotMode.Polygon, vm.Chart.Mode);
         Assert.False(vm.IsZoomMode);
     }
 
@@ -195,11 +195,11 @@ public class PolygonDrawingTests
     {
         var vm = new MainViewModel(new OneFileDialogs())
         {
-            Polygons = [new PlotPolygon("A", [new(0, 0), new(1, 0), new(0, 1)], Colors.Red)],
+            Chart = { Polygons = [new PlotPolygon("A", [new(0, 0), new(1, 0), new(0, 1)], Colors.Red)] },
         };
 
         await vm.OpenCsvCommand.Execute();
 
-        Assert.Empty(vm.Polygons);
+        Assert.Empty(vm.Chart.Polygons);
     }
 }

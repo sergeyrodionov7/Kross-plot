@@ -119,8 +119,12 @@ public sealed class PointScript
         }
         catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
         {
-            // TimeoutException — шаг не уложился в предел; OperationCanceledException — сработала проверка в цикле скрипта.
             Abandon(work);
+            // Предел шага и «Стоп» могли сработать одновременно (при загруженном пуле потоков таймеры опаздывают).
+            // Нажатый «Стоп» побеждает: пересчёт остановил пользователь, ошибки скрипта нет.
+            if (cancel.IsCancellationRequested)
+                throw new OperationCanceledException(cancel);
+            // TimeoutException — шаг не уложился в предел; OperationCanceledException — сработала проверка в цикле скрипта.
             throw new ScriptTimeoutException($"Шаг скрипта дольше {StepLimit.TotalSeconds:0.#} с — пересчёт остановлен", ex);
         }
         catch (Exception ex)

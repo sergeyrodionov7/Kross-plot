@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using KrossPlot.Chart;
 using KrossPlot.Services.Scripting;
 
@@ -8,12 +8,18 @@ namespace KrossPlot.Tests;
 [Collection(RealTimeCollection.Name)]
 public class PointScriptTests
 {
-    /// <summary>Короткий предел, чтобы тесты зависаний шли быстро.</summary>
-    private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(300);
+    /// <summary>Короткий предел — только для тестов зависаний, чтобы они шли быстро.</summary>
+    private static readonly TimeSpan HangLimit = TimeSpan.FromMilliseconds(300);
 
-    private static PointScript Compile(string code)
+    /// <summary>
+    /// Скрипт с обычным пределом (2 с). Первый запуск скомпилированного скрипта — JIT и загрузка сборок —
+    /// на медленной машине CI шёл дольше 0,3 с, и тест функций Math падал по пределу, хотя проверял не его.
+    /// </summary>
+    private static PointScript Compile(string code) => Compile(code, PointScript.DefaultStepLimit);
+
+    private static PointScript Compile(string code, TimeSpan limit)
     {
-        var (script, errors) = PointScript.Compile(code, Limit);
+        var (script, errors) = PointScript.Compile(code, limit);
         Assert.Empty(errors);
         return script!;
     }
@@ -62,19 +68,19 @@ public class PointScriptTests
     [Fact]
     public async Task Бесконечный_цикл_останавливается_по_пределу_времени()
     {
-        var script = Compile("while (true) { x = x + 1; } return Point(x, y, c);");
+        var script = Compile("while (true) { x = x + 1; } return Point(x, y, c);", HangLimit);
         var watch = Stopwatch.StartNew();
 
         var error = await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
 
         Assert.StartsWith("Шаг скрипта дольше", error.Message);
-        Assert.InRange(watch.Elapsed, Limit, Limit + TimeSpan.FromSeconds(2));
+        Assert.InRange(watch.Elapsed, HangLimit, HangLimit + TimeSpan.FromSeconds(2));
     }
 
     [Fact]
     public async Task Бесконечный_for_и_вложенный_цикл_тоже()
     {
-        var script = Compile("for (;;) { for (var i = 0; i < 10; i++) { y += i; } } return Point(x, y, c);");
+        var script = Compile("for (;;) { for (var i = 0; i < 10; i++) { y += i; } } return Point(x, y, c);", HangLimit);
 
         await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
     }
@@ -82,7 +88,7 @@ public class PointScriptTests
     [Fact]
     public async Task Долгое_ожидание_без_цикла_бросается_по_пределу()
     {
-        var script = Compile("System.Threading.Thread.Sleep(3000); return Point(x, y, c);");
+        var script = Compile("System.Threading.Thread.Sleep(3000); return Point(x, y, c);", HangLimit);
         var watch = Stopwatch.StartNew();
 
         await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));

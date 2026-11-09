@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Avalonia;
@@ -153,7 +153,7 @@ public partial class CrossPlot : Control
         DrawColorScale(context, _scaleBar);
 
         if (points.Count > 0)
-            context.Custom(new PointsDrawOperation(bounds, plot, CacheFor(points, ColorScale), map));
+            context.Custom(new PointsDrawOperation(bounds, plot, CacheFor(points, ColorScale), map, this));
 
         _map = map;
         // Полигоны, черновик и рамка зума — второй операцией Skia, строго после точек (см. CrossPlot.Overlay.cs).
@@ -391,7 +391,16 @@ public partial class CrossPlot : Control
         }
     }
 
-    private sealed class PointsDrawOperation(Rect bounds, Rect plot, PointsCache cache, AxisMap map) : ICustomDrawOperation
+    private long _renderedFrames;
+
+    /// <summary>
+    /// Сколько раз точки графика действительно нарисованы. Разность за секунду — кадры в секунду самого графика
+    /// (замер нагрузки, US-6 и US-7). Рисование идёт в потоке отрисовки, читать можно из любого потока.
+    /// </summary>
+    public long RenderedFrames => System.Threading.Interlocked.Read(ref _renderedFrames);
+
+    private sealed class PointsDrawOperation(Rect bounds, Rect plot, PointsCache cache, AxisMap map, CrossPlot owner)
+        : ICustomDrawOperation
     {
         public Rect Bounds => bounds;
 
@@ -429,6 +438,7 @@ public partial class CrossPlot : Control
             using var paint = new SKPaint { IsAntialias = true };
             canvas.DrawAtlas(PointSprite.Image, cache.SpriteRects, transforms, cache.Colors, SKBlendMode.Modulate, paint);
             canvas.Restore();
+            System.Threading.Interlocked.Increment(ref owner._renderedFrames);
         }
     }
 }

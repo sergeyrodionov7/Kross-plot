@@ -99,11 +99,11 @@ public class ZoomTests
     }
 
     [Fact]
-    public void Сброс_масштаба_возвращает_оси_к_данным()
+    public async Task Сброс_масштаба_возвращает_оси_к_данным()
     {
         var vm = new MainViewModel { XRange = new AxisRange(2, 6), YRange = new AxisRange(4, 8), IsZoomMode = true };
 
-        vm.ResetZoomCommand.Execute(null);
+        await vm.ResetZoomCommand.Execute();
 
         Assert.Null(vm.XRange);
         Assert.Null(vm.YRange);

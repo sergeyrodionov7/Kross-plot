@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using ReactiveUI.Avalonia;
 using System;
 
 namespace KrossPlot;
@@ -19,5 +20,7 @@ sealed class Program
             .WithDeveloperTools()
 #endif
             .WithInterFont()
+            // ReactiveUI: главный поток — диспетчер Avalonia, привязки и команды работают в UI-потоке.
+            .UseReactiveUI(_ => { })
             .LogToTrace();
 }

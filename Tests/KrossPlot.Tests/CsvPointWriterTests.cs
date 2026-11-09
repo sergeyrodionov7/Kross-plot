@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using System.Text;
 using KrossPlot.Chart;
 using KrossPlot.Services;
@@ -80,11 +81,11 @@ public class CsvPointWriterTests
     {
         var dialogs = new MemoryDialogs();
         var vm = new MainViewModel(dialogs);
-        Assert.False(vm.ExportCsvCommand.CanExecute(null));
+        Assert.False(((ICommand)vm.ExportCsvCommand).CanExecute(null));
 
         vm.Points = [new(1.5, 2, 40), new(0, 0, 0)];
-        Assert.True(vm.ExportCsvCommand.CanExecute(null));
-        await vm.ExportCsvCommand.ExecuteAsync(null);
+        Assert.True(((ICommand)vm.ExportCsvCommand).CanExecute(null));
+        await vm.ExportCsvCommand.Execute();
 
         Assert.Equal("1.5;2;40\n0;0;0\n", Encoding.UTF8.GetString(dialogs.Saved.ToArray()).Replace("\r\n", "\n"));
         Assert.Equal("Выгружено точек — 2", vm.Status);

@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RxVoid = ReactiveUI.Primitives.RxVoid;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
-using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using KrossPlot.Chart;
 using KrossPlot.Services;
+using ReactiveUI;
+using ReactiveUI.SourceGenerators;
 
 namespace KrossPlot.ViewModels;
 
@@ -35,19 +35,19 @@ public partial class MainViewModel
     private IReadOnlyList<PointRef> _computedRows = [];
 
     /// <summary>Строки панели в показанном порядке.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial IReadOnlyList<PointRef> PanelRows { get; set; } = [];
 
     /// <summary>Развёрнута ли панель; свёрнутая отдаёт место графику.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial bool IsPanelOpen { get; set; } = true;
 
     /// <summary>По какому столбцу отсортирован список.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial PanelColumn SortColumn { get; set; } = PanelColumn.Number;
 
     /// <summary>Сортировка по убыванию.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial bool SortDescending { get; set; }
 
     /// <summary>Есть ли полигоны: без них сортировки нет, а в панели все точки.</summary>
@@ -58,34 +58,53 @@ public partial class MainViewModel
         ? $"Точки в полигонах — {PanelRows.Count}"
         : $"Все точки — {PanelRows.Count} (полигонов нет)";
 
-    partial void OnPolygonsChanged(IReadOnlyList<PlotPolygon> value)
-    {
-        OnPropertyChanged(nameof(HasPolygons));
-        OnPropertyChanged(nameof(SortText));
-        if (value.Count == 0)
-        {
-            // Без полигонов сортировки нет — возвращаем порядок номеров.
-            SortColumn = PanelColumn.Number;
-            SortDescending = false;
-        }
-        SortByCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnPanelRowsChanged(IReadOnlyList<PointRef> value) => OnPropertyChanged(nameof(PanelTitle));
-
-    partial void OnSortColumnChanged(PanelColumn value) => OnPropertyChanged(nameof(SortText));
-
-    partial void OnSortDescendingChanged(bool value) => OnPropertyChanged(nameof(SortText));
-
     /// <summary>Подсказка над списком: как он отсортирован и можно ли сортировать.</summary>
     public string SortText => !HasPolygons
         ? "Сортировка появится, когда будет хотя бы один полигон"
         : $"Сортировка: {SortColumn switch { PanelColumn.Number => "№", PanelColumn.Polygon => "полигон", var c => c.ToString() }} {(SortDescending ? "↓" : "↑")} — щёлкните заголовок столбца";
 
+    /// <summary>
+    /// Щелчок по заголовку столбца: первый раз — по возрастанию, повторный — по убыванию.
+    /// Доступна, только когда есть полигоны.
+    /// </summary>
+    public ReactiveCommand<PanelColumn, RxVoid> SortByCommand { get; private set; } = null!;
+
+    /// <summary>Кладёт показанные строки в буфер обмена: «номер;X;Y;C», десятичная точка.</summary>
+    public ReactiveCommand<RxVoid, RxVoid> CopyPanelCommand { get; private set; } = null!;
+
+    /// <summary>Удаляет полигон из панели (то же, что правый щелчок по нему на графике).</summary>
+    public ReactiveCommand<PlotPolygon, RxVoid> DeletePolygonCommand { get; private set; } = null!;
+
+    public ReactiveCommand<RxVoid, RxVoid> TogglePanelCommand { get; private set; } = null!;
+
+    private void CreatePanelCommands()
+    {
+        this.WhenAnyValue(x => x.Polygons).Subscribe(polygons =>
+        {
+            this.RaisePropertyChanged(nameof(HasPolygons));
+            this.RaisePropertyChanged(nameof(PanelTitle));
+            this.RaisePropertyChanged(nameof(SortText));
+            if (polygons.Count == 0)
+            {
+                // Без полигонов сортировки нет — возвращаем порядок номеров.
+                SortColumn = PanelColumn.Number;
+                SortDescending = false;
+            }
+        });
+        this.WhenAnyValue(x => x.PanelRows).Subscribe(_ => this.RaisePropertyChanged(nameof(PanelTitle)));
+        this.WhenAnyValue(x => x.SortColumn, x => x.SortDescending).Subscribe(_ => this.RaisePropertyChanged(nameof(SortText)));
+
+        SortByCommand = ReactiveCommand.Create<PanelColumn>(SortBy, this.WhenAnyValue(x => x.Polygons, p => p.Count > 0));
+        CopyPanelCommand = ReactiveCommand.CreateFromTask(CopyPanelAsync);
+        DeletePolygonCommand = ReactiveCommand.Create<PlotPolygon>(polygon =>
+            Polygons = Polygons.Where(p => !ReferenceEquals(p, polygon)).ToArray());
+        TogglePanelCommand = ReactiveCommand.Create(() => { IsPanelOpen = !IsPanelOpen; });
+    }
+
     private void SubscribePanel(IPolygonPointsService service, IScheduler ui)
     {
-        var points = this.WhenChanged(nameof(Points), () => Points);
-        var polygons = this.WhenChanged(nameof(Polygons), () => Polygons);
+        var points = this.WhenAnyValue(x => x.Points);
+        var polygons = this.WhenAnyValue(x => x.Polygons);
         _panelSubscription = service.PointsInPolygons(points, polygons)
             .ObserveOn(ui)
             .Subscribe(rows =>
@@ -95,11 +114,6 @@ public partial class MainViewModel
             });
     }
 
-    /// <summary>
-    /// Щелчок по заголовку столбца: первый раз — по возрастанию, повторный — по убыванию.
-    /// Доступна, только когда есть полигоны.
-    /// </summary>
-    [RelayCommand(CanExecute = nameof(HasPolygons))]
     private void SortBy(PanelColumn column)
     {
         SortDescending = SortColumn == column && !SortDescending;
@@ -123,8 +137,6 @@ public partial class MainViewModel
         PanelRows = rows.ToArray();
     }
 
-    /// <summary>Кладёт показанные строки в буфер обмена: «номер;X;Y;C», десятичная точка.</summary>
-    [RelayCommand]
     private async Task CopyPanelAsync()
     {
         await _clipboard.SetTextAsync(PanelCsv(PanelRows));
@@ -137,12 +149,4 @@ public partial class MainViewModel
             r.X.ToString("R", CultureInfo.InvariantCulture),
             r.Y.ToString("R", CultureInfo.InvariantCulture),
             r.C.ToString("R", CultureInfo.InvariantCulture))));
-
-    /// <summary>Удаляет полигон из панели (то же, что правый щелчок по нему на графике).</summary>
-    [RelayCommand]
-    private void DeletePolygon(PlotPolygon polygon) =>
-        Polygons = Polygons.Where(p => !ReferenceEquals(p, polygon)).ToArray();
-
-    [RelayCommand]
-    private void TogglePanel() => IsPanelOpen = !IsPanelOpen;
 }

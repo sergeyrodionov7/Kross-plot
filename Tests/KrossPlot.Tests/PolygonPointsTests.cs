@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using System.Reactive.Concurrency;
 using System.Reactive.Subjects;
 using Avalonia.Media;
@@ -92,19 +93,19 @@ public class PolygonPointsTests
         var vm = PanelModel();
 
         Assert.Equal(4, vm.PanelRows.Count);
-        Assert.False(vm.SortByCommand.CanExecute(PanelColumn.C));
+        Assert.False(((ICommand)vm.SortByCommand).CanExecute(PanelColumn.C));
         Assert.StartsWith("Все точки — 4", vm.PanelTitle);
     }
 
     [Fact]
-    public void Сортировка_по_C_по_возрастанию_и_повторным_щелчком_по_убыванию()
+    public async Task Сортировка_по_C_по_возрастанию_и_повторным_щелчком_по_убыванию()
     {
         var vm = PanelModel();
         vm.Polygons = [A];
 
-        vm.SortByCommand.Execute(PanelColumn.C);
+        await vm.SortByCommand.Execute(PanelColumn.C);
         Assert.Equal([1, 2, 4], vm.PanelRows.Select(r => r.Number));      // C: 40, 55, 90
-        vm.SortByCommand.Execute(PanelColumn.C);
+        await vm.SortByCommand.Execute(PanelColumn.C);
         Assert.Equal([4, 2, 1], vm.PanelRows.Select(r => r.Number));
         Assert.Contains("C ↓", vm.SortText);
     }
@@ -117,20 +118,20 @@ public class PolygonPointsTests
         vm.Polygons = [A];
         vm.Points = [new(2, 2, 40), new(4, 2, 55)];
 
-        await vm.CopyPanelCommand.ExecuteAsync(null);
+        await vm.CopyPanelCommand.Execute();
 
         Assert.Equal("1;2;2;40\n2;4;2;55", clipboard.Text);   // пример из таблицы краёв
     }
 
     [Fact]
-    public void Удаление_полигона_из_панели_возвращает_все_точки_и_сбрасывает_сортировку()
+    public async Task Удаление_полигона_из_панели_возвращает_все_точки_и_сбрасывает_сортировку()
     {
         var vm = PanelModel();
         vm.Polygons = [A];
-        vm.SortByCommand.Execute(PanelColumn.C);
-        vm.SortByCommand.Execute(PanelColumn.C);
+        await vm.SortByCommand.Execute(PanelColumn.C);
+        await vm.SortByCommand.Execute(PanelColumn.C);
 
-        vm.DeletePolygonCommand.Execute(vm.Polygons[0]);
+        await vm.DeletePolygonCommand.Execute(vm.Polygons[0]);
 
         Assert.Empty(vm.Polygons);
         Assert.Equal([1, 2, 3, 4], vm.PanelRows.Select(r => r.Number));
@@ -138,13 +139,13 @@ public class PolygonPointsTests
     }
 
     [Fact]
-    public void Панель_сворачивается_и_разворачивается()
+    public async Task Панель_сворачивается_и_разворачивается()
     {
         var vm = PanelModel();
 
-        vm.TogglePanelCommand.Execute(null);
+        await vm.TogglePanelCommand.Execute();
         Assert.False(vm.IsPanelOpen);
-        vm.TogglePanelCommand.Execute(null);
+        await vm.TogglePanelCommand.Execute();
         Assert.True(vm.IsPanelOpen);
     }
 }

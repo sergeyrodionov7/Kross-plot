@@ -28,6 +28,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- await по потоку команды ReactiveUI (Execute() возвращает IObservable). -->
+    <Using Include="System.Reactive.Linq" />
   </ItemGroup>
 
 </Project>

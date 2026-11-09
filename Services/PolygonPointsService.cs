@@ -39,10 +39,10 @@ public sealed class PolygonPointsService(IScheduler? throttleScheduler = null, I
     public IObservable<IReadOnlyList<PointRef>> PointsInPolygons(
         IObservable<IReadOnlyList<PlotPoint>> points,
         IObservable<IReadOnlyList<PlotPolygon>> polygons) =>
-        points.CombineLatest(polygons, (p, g) => (Points: p, Polygons: g))
+        // Switch вызываем явно из Rx.NET: у ReactiveUI.Binding есть одноимённое расширение, и короткая запись неоднозначна.
+        Observable.Switch(points.CombineLatest(polygons, (p, g) => (Points: p, Polygons: g))
             .Throttle(Quiet, _throttle)
-            .Select(input => Observable.Start(() => Compute(input.Points, input.Polygons), _background))
-            .Switch();
+            .Select(input => Observable.Start(() => Compute(input.Points, input.Polygons), _background)));
 
     /// <summary>Сам расчёт — чистая функция, её удобно проверять отдельно.</summary>
     public static IReadOnlyList<PointRef> Compute(IReadOnlyList<PlotPoint> points, IReadOnlyList<PlotPolygon> polygons)

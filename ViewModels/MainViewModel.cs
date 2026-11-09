@@ -1,16 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using RxVoid = ReactiveUI.Primitives.RxVoid;
+using System.Reactive.Linq;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Avalonia.Media;
 using KrossPlot.Chart;
 using KrossPlot.Services;
+using ReactiveUI;
+using ReactiveUI.SourceGenerators;
 
 namespace KrossPlot.ViewModels;
 
-/// <summary>Главный экран. Модель намеренно тонкая: только вызывает сервисы и показывает их результат.</summary>
+/// <summary>
+/// Главный экран. Модель намеренно тонкая: только вызывает сервисы и показывает их результат.
+/// Свойства — [Reactive] (ReactiveUI), команды — ReactiveCommand: доступность кнопок задаётся потоком из WhenAnyValue.
+/// </summary>
 public partial class MainViewModel : ViewModelBase
 {
     private readonly IFileDialogService _dialogs;
@@ -36,35 +41,58 @@ public partial class MainViewModel : ViewModelBase
                   ? new System.Reactive.Concurrency.SynchronizationContextScheduler(context)
                   : System.Reactive.Concurrency.ImmediateScheduler.Instance);
         _recalc = recalcService ?? new RecalcService();
+
+        // Производные свойства: при изменении исходного сообщаем и о зависимом.
+        this.WhenAnyValue(x => x.Mode).Subscribe(_ =>
+        {
+            this.RaisePropertyChanged(nameof(IsZoomMode));
+            this.RaisePropertyChanged(nameof(IsPolygonMode));
+        });
+
+        var hasPoints = this.WhenAnyValue(x => x.Points, p => p.Count > 0);
+        SetPolygonColorCommand = ReactiveCommand.Create<Color>(color => PolygonColor = color);
+        ResetZoomCommand = ReactiveCommand.Create(ResetZoom);
+        OpenCsvCommand = ReactiveCommand.CreateFromTask(OpenCsvAsync);
+        ExportCsvCommand = ReactiveCommand.CreateFromTask(ExportCsvAsync, hasPoints);
+
+        CreatePanelCommands();
+        CreateRecalcCommands(hasPoints);
         SubscribePanel(pointsService ?? new PolygonPointsService(), _ui);
+
+        // Необработанная ошибка команды не должна ронять приложение: показываем её в строке состояния и пишем в журнал.
+        Observable.Merge(OpenCsvCommand.ThrownExceptions, ExportCsvCommand.ThrownExceptions, CopyPanelCommand.ThrownExceptions,
+                RecalculateCommand.ThrownExceptions)
+            .Subscribe(ex =>
+            {
+                Status = $"Ошибка: {ex.Message}";
+                _log.Error(Status);
+            });
     }
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ExportCsvCommand), nameof(RecalculateCommand))]
+    [Reactive]
     public partial IReadOnlyList<PlotPoint> Points { get; set; } = [];
 
-    [ObservableProperty]
+    [Reactive]
     public partial string Status { get; set; } = "Откройте CSV-файл X;Y;C";
 
     /// <summary>Диапазон оси X; null — подобрать по данным. Меняется и из графика, когда пользователь вводит крайнюю подпись.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial AxisRange? XRange { get; set; }
 
     /// <summary>Диапазон оси Y; null — подобрать по данным.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial AxisRange? YRange { get; set; }
 
     /// <summary>Название оси X; пользователь правит его щелчком по названию на графике.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string XTitle { get; set; } = CrossPlot.DefaultXTitle;
 
     /// <summary>Название оси Y.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string YTitle { get; set; } = CrossPlot.DefaultYTitle;
 
     /// <summary>Что делает мышь на графике: обычный режим или зум прямоугольником.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsZoomMode), nameof(IsPolygonMode))]
+    [Reactive]
     public partial CrossPlotMode Mode { get; set; }
 
     /// <summary>Включён ли зум — для кнопки-переключателя «Зум».</summary>
@@ -82,28 +110,32 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>Готовые полигоны. График добавляет и удаляет их сам, сюда приходит новый список.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial IReadOnlyList<PlotPolygon> Polygons { get; set; } = [];
 
     /// <summary>Цвет следующего полигона.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial Color PolygonColor { get; set; } = Color.Parse("#FF8000");
 
     /// <summary>Цвета, из которых выбирают цвет полигона.</summary>
     public IReadOnlyList<Color> PolygonColors => ChartPalette.Colors;
 
-    [RelayCommand]
-    private void SetPolygonColor(Color color) => PolygonColor = color;
+    public ReactiveCommand<Color, RxVoid> SetPolygonColorCommand { get; }
 
     /// <summary>Вернуть оси к подбору по данным: снова видны все точки.</summary>
-    [RelayCommand]
+    public ReactiveCommand<RxVoid, RxVoid> ResetZoomCommand { get; }
+
+    public ReactiveCommand<RxVoid, RxVoid> OpenCsvCommand { get; }
+
+    /// <summary>Выгружает текущие точки (в том числе пересчитанные) в CSV. Недоступна, пока точек нет.</summary>
+    public ReactiveCommand<RxVoid, RxVoid> ExportCsvCommand { get; }
+
     private void ResetZoom()
     {
         XRange = null;
         YRange = null;
     }
 
-    [RelayCommand]
     private async Task OpenCsvAsync()
     {
         var stream = await _dialogs.OpenCsvAsync();
@@ -113,8 +145,6 @@ public partial class MainViewModel : ViewModelBase
             await LoadAsync(stream, "файл");
     }
 
-    /// <summary>Выгружает текущие точки (в том числе пересчитанные) в CSV. Недоступна, пока точек нет.</summary>
-    [RelayCommand(CanExecute = nameof(HasPoints))]
     private async Task ExportCsvAsync()
     {
         var stream = await _dialogs.SaveCsvAsync();
@@ -135,8 +165,6 @@ public partial class MainViewModel : ViewModelBase
             _log.Error(Status);
         }
     }
-
-    private bool HasPoints() => Points.Count > 0;
 
     /// <summary>Загружает CSV по пути к файлу (нужно для файла, переданного при запуске).</summary>
     public async Task LoadFileAsync(string path)

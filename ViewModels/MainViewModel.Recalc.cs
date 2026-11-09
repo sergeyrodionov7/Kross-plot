@@ -1,15 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RxVoid = ReactiveUI.Primitives.RxVoid;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using KrossPlot.Chart;
 using KrossPlot.Services;
 using KrossPlot.Services.Scripting;
+using ReactiveUI;
+using ReactiveUI.SourceGenerators;
 
 namespace KrossPlot.ViewModels;
 
@@ -29,44 +30,63 @@ public partial class MainViewModel
     private int _jobGeneration;
 
     /// <summary>Текст скрипта пересчёта одной точки.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string ScriptText { get; set; } = PointScript.Template;
 
     /// <summary>Ошибки компиляции скрипта (пусто — ошибок нет).</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string ScriptErrors { get; set; } = "";
 
     /// <summary>Интервал между точками, мс — общий для «Пересчитать» и «Пересоздать».</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string IntervalMs { get; set; } = "500";
 
     /// <summary>Диапазоны и число точек для «Пересоздать» — их вводит пользователь (В8, В18).</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string RecreateXFrom { get; set; } = "0";
 
-    [ObservableProperty]
+    [Reactive]
     public partial string RecreateXTo { get; set; } = "100";
 
-    [ObservableProperty]
+    [Reactive]
     public partial string RecreateYFrom { get; set; } = "0";
 
-    [ObservableProperty]
+    [Reactive]
     public partial string RecreateYTo { get; set; } = "100";
 
-    [ObservableProperty]
+    [Reactive]
     public partial string RecreateCount { get; set; } = "1000";
 
     /// <summary>Идёт ли сейчас пересчёт или пересоздание.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RecalculateCommand), nameof(RecreateCommand), nameof(StopCommand))]
+    [Reactive]
     public partial bool IsRunning { get; set; }
 
     /// <summary>Точки, которые сейчас считает скрипт, — на графике их нет.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial IReadOnlySet<int> HiddenPoints { get; set; } = new HashSet<int>();
 
     /// <summary>Пересчитать все точки скриптом, по одной, с интервалом; по кругу, пока не нажмут «Стоп».</summary>
-    [RelayCommand(CanExecute = nameof(CanRecalculate))]
+    public ReactiveCommand<RxVoid, RxVoid> RecalculateCommand { get; private set; } = null!;
+
+    /// <summary>Заменить точки случайными в заданных диапазонах; появляются по одной с тем же интервалом.</summary>
+    public ReactiveCommand<RxVoid, RxVoid> RecreateCommand { get; private set; } = null!;
+
+    /// <summary>Остановить пересчёт или пересоздание.</summary>
+    public ReactiveCommand<RxVoid, RxVoid> StopCommand { get; private set; } = null!;
+
+    /// <summary>
+    /// Доступность кнопок — потоком: «Пересчитать» — когда ничего не идёт и есть точки,
+    /// «Пересоздать» — когда ничего не идёт, «Стоп» — когда идёт.
+    /// </summary>
+    private void CreateRecalcCommands(IObservable<bool> hasPoints)
+    {
+        var running = this.WhenAnyValue(x => x.IsRunning);
+        RecalculateCommand = ReactiveCommand.CreateFromTask(RecalculateAsync,
+            running.CombineLatest(hasPoints, (isRunning, any) => !isRunning && any));
+        RecreateCommand = ReactiveCommand.Create(Recreate, running.Select(isRunning => !isRunning));
+        StopCommand = ReactiveCommand.Create(Stop, running);
+    }
+
     private async Task RecalculateAsync()
     {
         if (!TryParseInterval(out var interval))
@@ -121,10 +141,6 @@ public partial class MainViewModel
         }, "Пересчёт остановлен", "Пересчёт закончен");
     }
 
-    private bool CanRecalculate() => !IsRunning && Points.Count > 0;
-
-    /// <summary>Заменить точки случайными в заданных диапазонах; появляются по одной с тем же интервалом.</summary>
-    [RelayCommand(CanExecute = nameof(CanRecreate))]
     private void Recreate()
     {
         if (!TryParseInterval(out var interval) || !TryParseRecreate(out var count, out var x, out var y))
@@ -144,9 +160,6 @@ public partial class MainViewModel
         _log.Info($"Пересоздание запущено: точек {count}, X {x.Min}…{x.Max}, Y {y.Min}…{y.Max}, интервал {interval.TotalMilliseconds} мс");
     }
 
-    private bool CanRecreate() => !IsRunning;
-
-    [RelayCommand(CanExecute = nameof(IsRunning))]
     private void Stop()
     {
         StopJob();

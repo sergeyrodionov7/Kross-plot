@@ -19,12 +19,12 @@ public class MainViewModelTests
     public async Task Ошибка_в_файле_не_меняет_точки_и_показывает_сообщение()
     {
         var good = new MainViewModel(new FakeDialogs("1;2;3\n4;5;6\n"));
-        await good.OpenCsvCommand.ExecuteAsync(null);
+        await good.OpenCsvCommand.Execute();
         var before = good.Points;
 
         var vm = new MainViewModel(new FakeDialogs("1;2;3\na;5;6\n"));
         vm.Points = before;
-        await vm.OpenCsvCommand.ExecuteAsync(null);
+        await vm.OpenCsvCommand.Execute();
 
         Assert.Same(before, vm.Points);
         Assert.StartsWith("Строка 2: X не число", vm.Status);
@@ -35,7 +35,7 @@ public class MainViewModelTests
     {
         var vm = new MainViewModel(new FakeDialogs("1;2;3\n4;5;6\n"));
 
-        await vm.OpenCsvCommand.ExecuteAsync(null);
+        await vm.OpenCsvCommand.Execute();
 
         Assert.Equal(2, vm.Points.Count);
         Assert.Equal("файл: загружено точек — 2", vm.Status);
@@ -50,7 +50,7 @@ public class MainViewModelTests
             YRange = new Chart.AxisRange(-1, 1),
         };
 
-        await vm.OpenCsvCommand.ExecuteAsync(null);
+        await vm.OpenCsvCommand.Execute();
 
         Assert.Null(vm.XRange);
         Assert.Null(vm.YRange);

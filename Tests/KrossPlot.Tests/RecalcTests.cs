@@ -1,3 +1,5 @@
+using System.Reactive.Threading.Tasks;
+using System.Windows.Input;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using KrossPlot.Chart;
@@ -198,7 +200,7 @@ public class RecalcTests
         // Деление целых на ноль бросает исключение (деление вещественных дало бы бесконечность).
         vm.ScriptText = "if (c == 100) { int zero = 0; int k = 1 / zero; } return Point(x + 1, y, c);";
 
-        await vm.RecalculateCommand.ExecuteAsync(null);
+        await vm.RecalculateCommand.Execute();
         await Until(() => vm.Points[0].X == 2.5);
         await AdvanceUntil(time, () => log.Lines.Any(l => l.Contains("Точка №2"))); // точка 2 падает
         await AdvanceUntil(time, () => vm.Points[2].X == 1);                         // а точка 3 считается дальше
@@ -208,7 +210,7 @@ public class RecalcTests
         Assert.DoesNotContain(1, vm.HiddenPoints);    // и снова видна
         Assert.Contains(log.Lines, l => l.StartsWith("[ошибка] Точка №2: Ошибка в скрипте: DivideByZeroException"));
         Assert.Contains(log.Lines, l => l.StartsWith("[инфо] Пересчёт запущен: точек 3"));
-        vm.StopCommand.Execute(null);
+        await vm.StopCommand.Execute();
     }
 
     [Fact]
@@ -217,17 +219,17 @@ public class RecalcTests
         var (vm, time) = Model();
         vm.Points = Golden;
 
-        await vm.RecalculateCommand.ExecuteAsync(null);   // компиляция шаблона и запуск
+        await vm.RecalculateCommand.Execute();   // компиляция шаблона и запуск
         Assert.True(vm.IsRunning);
         // Шаг скрипта идёт в пуле потоков — ждём, пока первая точка досчитается.
         await Until(() => vm.Points[0].X == 2.5 && vm.HiddenPoints.Count == 0);
 
         Assert.Equal(new PlotPoint(2.5, 2, 40), vm.Points[0]);
         Assert.Empty(vm.HiddenPoints);
-        Assert.False(vm.RecalculateCommand.CanExecute(null));
-        Assert.True(vm.StopCommand.CanExecute(null));
+        Assert.False(((ICommand)vm.RecalculateCommand).CanExecute(null));
+        Assert.True(((ICommand)vm.StopCommand).CanExecute(null));
 
-        vm.StopCommand.Execute(null);
+        await vm.StopCommand.Execute();
         time.AdvanceBy(TimeSpan.FromSeconds(10).Ticks);
         Assert.False(vm.IsRunning);
         Assert.Equal(3.25, vm.Points[1].X); // до второй точки пересчёт не дошёл: после «Стоп» она прежняя
@@ -239,10 +241,11 @@ public class RecalcTests
         var (vm, time) = Model();
         vm.Points = Golden;
 
-        var run = vm.RecalculateCommand.ExecuteAsync(null);   // компиляция идёт в фоне
+        // Execute() — холодный поток: ToTask подписывается, команда запускается, а ждём её позже.
+        var run = vm.RecalculateCommand.Execute().ToTask();   // компиляция идёт в фоне
         Assert.True(vm.IsRunning);
-        Assert.False(vm.RecalculateCommand.CanExecute(null)); // второй раз нажать нельзя
-        vm.StopCommand.Execute(null);
+        Assert.False(((ICommand)vm.RecalculateCommand).CanExecute(null)); // второй раз нажать нельзя
+        await vm.StopCommand.Execute();
         await run;
         time.AdvanceBy(TimeSpan.FromSeconds(10).Ticks);
 
@@ -258,7 +261,7 @@ public class RecalcTests
         vm.Points = Golden;
         vm.ScriptText = "return Point(x, y, cc);";
 
-        await vm.RecalculateCommand.ExecuteAsync(null);
+        await vm.RecalculateCommand.Execute();
 
         Assert.False(vm.IsRunning);
         Assert.StartsWith("Ошибка в скрипте: Строка 1:", vm.Status);
@@ -266,7 +269,7 @@ public class RecalcTests
     }
 
     [Fact]
-    public void Пересоздать_точки_появляются_по_одной_оси_по_введённым_диапазонам()
+    public async Task Пересоздать_точки_появляются_по_одной_оси_по_введённым_диапазонам()
     {
         var (vm, time) = Model();
         vm.Points = Golden;
@@ -274,7 +277,7 @@ public class RecalcTests
         vm.RecreateYFrom = "-5"; vm.RecreateYTo = "5,5";
         vm.RecreateCount = "3";
 
-        vm.RecreateCommand.Execute(null);
+        await vm.RecreateCommand.Execute();
         time.AdvanceBy(TimeSpan.FromMilliseconds(1).Ticks); // виртуальное время выполняет и действия «на сейчас» только при сдвиге
         Assert.Single(vm.Points); // первая — сразу
         Assert.Equal(new AxisRange(10, 20), vm.XRange);
@@ -290,41 +293,41 @@ public class RecalcTests
     [InlineData("0", "3", "Число точек — от 1 до 30000")]
     [InlineData("30001", "3", "Число точек — от 1 до 30000")]
     [InlineData("10", "x", "Интервал — целое число миллисекунд")]
-    public void Неверный_ввод_для_Пересоздать_понятное_сообщение(string count, string interval, string expected)
+    public async Task Неверный_ввод_для_Пересоздать_понятное_сообщение(string count, string interval, string expected)
     {
         var (vm, _) = Model();
         vm.RecreateCount = count;
         vm.IntervalMs = interval;
 
-        vm.RecreateCommand.Execute(null);
+        await vm.RecreateCommand.Execute();
 
         Assert.StartsWith(expected, vm.Status);
         Assert.False(vm.IsRunning);
     }
 
     [Fact]
-    public void Диапазон_от_больше_до_не_принимается()
+    public async Task Диапазон_от_больше_до_не_принимается()
     {
         var (vm, _) = Model();
         vm.RecreateXFrom = "50"; vm.RecreateXTo = "10";
 
-        vm.RecreateCommand.Execute(null);
+        await vm.RecreateCommand.Execute();
 
         Assert.Equal("Диапазон X: «от» должно быть меньше «до»", vm.Status);
     }
 
     [Fact]
-    public void Пересоздать_во_время_пересоздания_останавливает_прежнее()
+    public async Task Пересоздать_во_время_пересоздания_останавливает_прежнее()
     {
         var (vm, time) = Model();
         vm.RecreateCount = "100";
-        vm.RecreateCommand.Execute(null);
+        await vm.RecreateCommand.Execute();
         time.AdvanceBy(TimeSpan.FromMilliseconds(1000).Ticks); // 3 точки
 
-        vm.StopCommand.Execute(null);
+        await vm.StopCommand.Execute();
         vm.RecreateCount = "2";
-        Assert.True(vm.RecreateCommand.CanExecute(null));
-        vm.RecreateCommand.Execute(null);
+        Assert.True(((ICommand)vm.RecreateCommand).CanExecute(null));
+        await vm.RecreateCommand.Execute();
         time.AdvanceBy(TimeSpan.FromSeconds(60).Ticks);
 
         Assert.Equal(2, vm.Points.Count); // от первой работы ничего не добавилось
@@ -346,11 +349,11 @@ public class RecalcTests
             new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance),
             ImmediateScheduler.Instance, new RecalcService(time));
         vm.RecreateCount = "100";
-        vm.RecreateCommand.Execute(null);
+        await vm.RecreateCommand.Execute();
         time.AdvanceBy(TimeSpan.FromMilliseconds(1100).Ticks);
         Assert.True(vm.IsRunning);
 
-        await vm.OpenCsvCommand.ExecuteAsync(null);
+        await vm.OpenCsvCommand.Execute();
         time.AdvanceBy(TimeSpan.FromSeconds(30).Ticks);
 
         Assert.False(vm.IsRunning);
@@ -359,12 +362,12 @@ public class RecalcTests
     }
 
     [Fact]
-    public void Сортировка_панели_держится_пока_точки_обновляются()
+    public async Task Сортировка_панели_держится_пока_точки_обновляются()
     {
         var (vm, _) = Model();
         vm.Points = [new(1, 1, 50), new(2, 2, 10), new(3, 3, 90)];
         vm.Polygons = [new PlotPolygon("A", [new(0, 0), new(10, 0), new(10, 10), new(0, 10)], Avalonia.Media.Colors.Red)];
-        vm.SortByCommand.Execute(KrossPlot.ViewModels.PanelColumn.C);
+        await vm.SortByCommand.Execute(KrossPlot.ViewModels.PanelColumn.C);
         Assert.Equal([2, 1, 3], vm.PanelRows.Select(r => r.Number));
 
         // Пересчёт поменял C у точки 3 — порядок пересчитывается по тому же столбцу, а не сбрасывается.

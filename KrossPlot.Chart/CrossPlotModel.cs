@@ -26,12 +26,15 @@ public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
 
     /// <param name="pointsService">Расчёт списка точек в полигонах; не задан — обычный (Throttle 50 мс, расчёт в фоне).</param>
     /// <param name="uiScheduler">Куда возвращать результаты фоновых расчётов; не задан — текущий контекст синхронизации.</param>
-    public CrossPlotModel(IPolygonPointsService? pointsService = null, IScheduler? uiScheduler = null)
+    /// <param name="frameScheduler">Часы, по которым изменения из <see cref="Connect"/> склеиваются в пачки; в тестах — виртуальные.</param>
+    public CrossPlotModel(IPolygonPointsService? pointsService = null, IScheduler? uiScheduler = null,
+        IScheduler? frameScheduler = null)
     {
         UiScheduler = uiScheduler
                       ?? (SynchronizationContext.Current is { } context
                           ? new SynchronizationContextScheduler(context)
                           : ImmediateScheduler.Instance);
+        _frameScheduler = frameScheduler ?? DefaultScheduler.Instance;
         _panelSubscription = (pointsService ?? new PolygonPointsService())
             .PointsInPolygons(this.WhenAnyValue(x => x.Points), this.WhenAnyValue(x => x.Polygons))
             .ObserveOn(UiScheduler)
@@ -95,5 +98,10 @@ public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
         YRange = null;
     }
 
-    public void Dispose() => _panelSubscription.Dispose();
+    public void Dispose()
+    {
+        Disconnect();
+        _panelSubscription.Dispose();
+        _rejected.OnCompleted();
+    }
 }

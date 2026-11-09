@@ -3,6 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <RootNamespace>KrossPlot.Chart</RootNamespace>
+    <!-- XML-комментарии публичного API идут в подсказки IDE у тех, кто подключает библиотеку. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <!-- Тестам нужен доступ к внутренним методам контрола (например, где лежит подпись оси). -->

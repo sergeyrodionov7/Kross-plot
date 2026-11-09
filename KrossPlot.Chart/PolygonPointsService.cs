@@ -35,6 +35,7 @@ public sealed class PolygonPointsService(IScheduler? throttleScheduler = null, I
     private readonly IScheduler _throttle = throttleScheduler ?? DefaultScheduler.Instance;
     private readonly IScheduler _background = backgroundScheduler ?? TaskPoolScheduler.Default;
 
+    /// <inheritdoc/>
     public IObservable<IReadOnlyList<PointRef>> PointsInPolygons(
         IObservable<IReadOnlyList<PlotPoint>> points,
         IObservable<IReadOnlyList<PlotPolygon>> polygons) =>

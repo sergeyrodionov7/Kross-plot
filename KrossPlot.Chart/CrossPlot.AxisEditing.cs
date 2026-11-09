@@ -10,9 +10,13 @@ namespace KrossPlot.Chart;
 /// <summary>Какую крайнюю подпись правит пользователь: ось и край (начало или конец).</summary>
 public enum AxisEnd
 {
+    /// <summary>Начало оси X.</summary>
     XMin,
+    /// <summary>Конец оси X.</summary>
     XMax,
+    /// <summary>Начало оси Y.</summary>
     YMin,
+    /// <summary>Конец оси Y.</summary>
     YMax,
 }
 
@@ -32,6 +36,7 @@ public partial class CrossPlot
     private readonly TextBox _editor;
     private EditableLabel? _editing;
 
+    /// <summary>Пустой график: оси подбираются по данным, режим — обычный.</summary>
     public CrossPlot()
     {
         _editor = new TextBox
@@ -51,6 +56,7 @@ public partial class CrossPlot
         LogicalChildren.Add(_draftBar);
     }
 
+    /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
         _editor.Measure(Size.Infinity);

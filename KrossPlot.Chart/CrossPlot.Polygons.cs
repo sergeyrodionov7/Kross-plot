@@ -21,9 +21,11 @@ namespace KrossPlot.Chart;
 /// </summary>
 public partial class CrossPlot
 {
+    /// <summary>Готовые полигоны. Привязка по умолчанию двусторонняя: график добавляет и удаляет их сам.</summary>
     public static readonly StyledProperty<IReadOnlyList<PlotPolygon>> PolygonsProperty =
         AvaloniaProperty.Register<CrossPlot, IReadOnlyList<PlotPolygon>>(nameof(Polygons), [], defaultBindingMode: BindingMode.TwoWay);
 
+    /// <summary>Цвет следующего полигона.</summary>
     public static readonly StyledProperty<Color> PolygonColorProperty =
         AvaloniaProperty.Register<CrossPlot, Color>(nameof(PolygonColor), Color.Parse("#FF8000"), defaultBindingMode: BindingMode.TwoWay);
 

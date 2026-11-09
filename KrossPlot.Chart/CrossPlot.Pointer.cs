@@ -9,6 +9,7 @@ namespace KrossPlot.Chart;
 /// </summary>
 public partial class CrossPlot
 {
+    /// <inheritdoc/>
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -28,6 +29,7 @@ public partial class CrossPlot
             e.Handled = true;
     }
 
+    /// <inheritdoc/>
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
@@ -43,6 +45,7 @@ public partial class CrossPlot
             : Cursor.Default;
     }
 
+    /// <inheritdoc/>
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
@@ -50,6 +53,7 @@ public partial class CrossPlot
             e.Handled = true;
     }
 
+    /// <inheritdoc/>
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);

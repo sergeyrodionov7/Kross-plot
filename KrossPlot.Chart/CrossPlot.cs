@@ -21,9 +21,11 @@ namespace KrossPlot.Chart;
 /// </summary>
 public partial class CrossPlot : Control
 {
+    /// <summary>Точки графика; C — от 0 до 100.</summary>
     public static readonly StyledProperty<IReadOnlyList<PlotPoint>?> PointsProperty =
         AvaloniaProperty.Register<CrossPlot, IReadOnlyList<PlotPoint>?>(nameof(Points));
 
+    /// <summary>Фон контрола.</summary>
     public static readonly StyledProperty<IBrush?> BackgroundProperty =
         AvaloniaProperty.Register<CrossPlot, IBrush?>(nameof(Background), Brushes.White);
 
@@ -35,9 +37,11 @@ public partial class CrossPlot : Control
     public static readonly StyledProperty<AxisRange?> YRangeProperty =
         AvaloniaProperty.Register<CrossPlot, AxisRange?>(nameof(YRange), defaultBindingMode: BindingMode.TwoWay);
 
+    /// <summary>Цвет осей, делений и подписей.</summary>
     public static readonly StyledProperty<IBrush> ForegroundProperty =
         AvaloniaProperty.Register<CrossPlot, IBrush>(nameof(Foreground), new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)));
 
+    /// <summary>Размер шрифта подписей, px.</summary>
     public static readonly StyledProperty<double> FontSizeProperty =
         AvaloniaProperty.Register<CrossPlot, double>(nameof(FontSize), 12);
 
@@ -45,12 +49,14 @@ public partial class CrossPlot : Control
     public static readonly StyledProperty<IReadOnlySet<int>?> HiddenPointsProperty =
         AvaloniaProperty.Register<CrossPlot, IReadOnlySet<int>?>(nameof(HiddenPoints));
 
+    /// <summary>Номера точек (с 0), которые сейчас не рисуются.</summary>
     public IReadOnlySet<int>? HiddenPoints
     {
         get => GetValue(HiddenPointsProperty);
         set => SetValue(HiddenPointsProperty, value);
     }
 
+    /// <summary>Шкала цвета по C. Привязка по умолчанию двусторонняя: пользователь правит опоры под графиком.</summary>
     public static readonly StyledProperty<ColorScale> ColorScaleProperty =
         AvaloniaProperty.Register<CrossPlot, ColorScale>(nameof(ColorScale), ColorScale.Rainbow, defaultBindingMode: BindingMode.TwoWay);
 
@@ -89,12 +95,14 @@ public partial class CrossPlot : Control
         set => SetValue(BackgroundProperty, value);
     }
 
+    /// <summary>Диапазон оси X; null — подобрать по данным.</summary>
     public AxisRange? XRange
     {
         get => GetValue(XRangeProperty);
         set => SetValue(XRangeProperty, value);
     }
 
+    /// <summary>Диапазон оси Y; null — подобрать по данным.</summary>
     public AxisRange? YRange
     {
         get => GetValue(YRangeProperty);
@@ -129,6 +137,7 @@ public partial class CrossPlot : Control
         set => SetValue(FontSizeProperty, value);
     }
 
+    /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);

@@ -98,6 +98,7 @@ public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
         YRange = null;
     }
 
+    /// <summary>Отключает источник точек и останавливает расчёт точек в полигонах.</summary>
     public void Dispose()
     {
         Disconnect();

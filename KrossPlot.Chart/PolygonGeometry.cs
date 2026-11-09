@@ -170,7 +170,7 @@ public static class PolygonGeometry
     }
 
     /// <summary>
-    /// Соседние рёбра a–b и b–c (общая вершина b = <paramref name="shared"/>) законно касаются в b.
+    /// Соседние рёбра a–b и b–c (общая вершина b — конец <paramref name="a2"/> и начало <paramref name="b1"/>) законно касаются в b.
     /// Плохо, только если новое ребро идёт назад вдоль старого: они на одной прямой и накладываются дальше точки b.
     /// </summary>
     private static bool OverlapsBeyondSharedPoint(Vertex a1, Vertex a2, Vertex b1, Vertex b2)

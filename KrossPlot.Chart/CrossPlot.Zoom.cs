@@ -26,6 +26,7 @@ public enum CrossPlotMode
 /// </summary>
 public partial class CrossPlot
 {
+    /// <summary>Что делает мышь: обычный режим, зум прямоугольником или рисование полигона. Привязка по умолчанию двусторонняя.</summary>
     public static readonly StyledProperty<CrossPlotMode> ModeProperty =
         AvaloniaProperty.Register<CrossPlot, CrossPlotMode>(nameof(Mode), CrossPlotMode.Normal, defaultBindingMode: BindingMode.TwoWay);
 
@@ -37,6 +38,7 @@ public partial class CrossPlot
     private Point? _zoomStart;
     private Point _zoomEnd;
 
+    /// <summary>Что делает мышь на графике.</summary>
     public CrossPlotMode Mode
     {
         get => GetValue(ModeProperty);
@@ -96,6 +98,7 @@ public partial class CrossPlot
         Redraw();
     }
 
+    /// <inheritdoc/>
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -110,6 +113,7 @@ public partial class CrossPlot
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

@@ -5,6 +5,7 @@ using KrossPlot.Services.Scripting;
 namespace KrossPlot.Tests;
 
 /// <summary>Скрипт пересчёта точки на C# (задача T12, история US-5, сценарий 3).</summary>
+[Collection(RealTimeCollection.Name)]
 public class PointScriptTests
 {
     /// <summary>Короткий предел, чтобы тесты зависаний шли быстро.</summary>

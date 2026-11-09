@@ -16,9 +16,11 @@ namespace KrossPlot.ViewModels;
 
 /// <summary>
 /// «Пересчитать», «Пересоздать» и «Стоп» (T13, T14, US-5).
-/// Таймер, порядок точек и отмену ведёт Rx-сервис <see cref="IRecalcService"/>; модель подписывается
-/// и применяет события к точкам. Одновременно идёт не больше одной работы: новая (или загрузка файла) останавливает прежнюю —
-/// подписка прежней освобождается, и её запоздалые события до точек уже не доходят.
+/// Таймер, порядок точек и отмену ведёт Rx-сервис <see cref="IRecalcService"/>. Его события становятся изменениями
+/// <see cref="PointChange"/> и идут в асинхронный вход графика <see cref="CrossPlotModel.Connect"/> (T20, US-7):
+/// точки меняет только библиотека, пачками раз в кадр. Сама модель слушает те же события лишь ради строки состояния и журнала.
+/// Одновременно идёт не больше одной работы: новая (или загрузка файла) останавливает прежнюю —
+/// подключение прежней закрывается, и её запоздалые изменения до точек уже не доходят.
 /// </summary>
 public partial class MainViewModel
 {
@@ -117,19 +119,11 @@ public partial class MainViewModel
             switch (update.Kind)
             {
                 case PointUpdateKind.Started:
-                    Chart.HiddenPoints = new HashSet<int>(Chart.HiddenPoints) { update.Index };
                     Status = $"Пересчёт: точка {update.Index + 1} из {total}";
-                    break;
-                case PointUpdateKind.Finished:
-                    var points = Chart.Points.ToArray();
-                    points[update.Index] = update.Point;
-                    Chart.Points = points;
-                    Chart.HiddenPoints = Chart.HiddenPoints.Where(i => i != update.Index).ToHashSet();
                     break;
                 case PointUpdateKind.Failed:
                     // Точка остаётся прежней, пересчёт идёт дальше (таблица краёв этапа 2, подтверждено в В19).
                     failed++;
-                    Chart.HiddenPoints = Chart.HiddenPoints.Where(i => i != update.Index).ToHashSet();
                     _log.Error(update.Error!);
                     Status = $"{update.Error} — точка пропущена, пересчёт идёт дальше (ошибок: {failed}, подробности в журнале)";
                     break;
@@ -148,11 +142,9 @@ public partial class MainViewModel
         // Оси сразу ставим на введённые диапазоны: иначе они «прыгали» бы с каждой новой точкой.
         Chart.XRange = x;
         Chart.YRange = y;
-        StartJob(_recalc.Recreate(count, x, y, interval), update =>
-        {
-            Chart.Points = [.. Chart.Points, update.Point];
-            Status = $"Пересоздание: точка {update.Index + 1} из {count}";
-        }, "Пересоздание остановлено", "Пересоздание: готово");
+        StartJob(_recalc.Recreate(count, x, y, interval),
+            update => Status = $"Пересоздание: точка {update.Index + 1} из {count}",
+            "Пересоздание остановлено", "Пересоздание: готово");
         _log.Info($"Пересоздание запущено: точек {count}, X {x.Min}…{x.Max}, Y {y.Min}…{y.Max}, интервал {interval.TotalMilliseconds} мс");
     }
 
@@ -173,18 +165,38 @@ public partial class MainViewModel
             Chart.HiddenPoints = new HashSet<int>();
     }
 
+    /// <summary>Событие работы — изменения точек для асинхронного входа графика.</summary>
+    internal static IEnumerable<PointChange> ToChanges(PointUpdate update) => update.Kind switch
+    {
+        // На время шага скрипта точка скрыта.
+        PointUpdateKind.Started => [new PointChange.Hide(update.Index)],
+        PointUpdateKind.Finished => [new PointChange.Update(update.Index, update.Point), new PointChange.Show(update.Index)],
+        // Шаг упал — точка прежняя и снова видна.
+        PointUpdateKind.Failed => [new PointChange.Show(update.Index)],
+        PointUpdateKind.Added => [new PointChange.Add(update.Point)],
+        _ => [],
+    };
+
+    /// <param name="onUpdate">Что показать в строке состояния и журнале по событию работы (точки меняет график).</param>
     /// <param name="stoppedText">Начало сообщения, если работа оборвалась с ошибкой.</param>
     /// <param name="doneText">Начало сообщения, если работа закончилась сама.</param>
-    private void StartJob(IObservable<PointUpdate> updates, Action<PointUpdate> apply, string stoppedText, string doneText)
+    private void StartJob(IObservable<PointUpdate> updates, Action<PointUpdate> onUpdate, string stoppedText, string doneText)
     {
         StopJob();
         var generation = _jobGeneration;
         IsRunning = true;
-        _job.Disposable = updates
+
+        // Один запуск работы на двух слушателей: график (изменения точек) и строка состояния.
+        // Без Publish скрипт выполнялся бы дважды.
+        var shared = updates.Publish();
+        // График подписывается первым: на завершении работы он успевает применить последнюю пачку
+        // раньше, чем строка состояния сообщит «готово» с числом точек.
+        var connection = Chart.Connect(shared.SelectMany(ToChanges));
+        var status = shared
             .ObserveOn(_ui)
             .Where(_ => generation == _jobGeneration)
             .Subscribe(
-                apply,
+                onUpdate,
                 error =>
                 {
                     if (generation != _jobGeneration)
@@ -201,6 +213,7 @@ public partial class MainViewModel
                     Status = $"{doneText}, точек — {Chart.Points.Count}";
                     _log.Info(Status);
                 });
+        _job.Disposable = new CompositeDisposable(status, connection, shared.Connect());
     }
 
     private bool TryParseInterval(out TimeSpan interval)

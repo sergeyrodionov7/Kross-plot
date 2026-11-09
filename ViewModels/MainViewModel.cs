@@ -29,9 +29,10 @@ public partial class MainViewModel : ViewModelBase
     /// <param name="uiScheduler">Куда возвращать результаты Rx (UI-поток); не задан — текущий контекст синхронизации.</param>
     /// <param name="recalcService">Rx-сервис «Пересчитать» / «Пересоздать»; не задан — обычный.</param>
     /// <param name="log">Журнал; не задан — в памяти (для редактора и тестов).</param>
+    /// <param name="frameScheduler">Часы кадров графика (склейка изменений точек); в тестах — виртуальные.</param>
     public MainViewModel(IFileDialogService dialogs, IClipboardService? clipboard = null,
         IPolygonPointsService? pointsService = null, System.Reactive.Concurrency.IScheduler? uiScheduler = null,
-        IRecalcService? recalcService = null, IAppLog? log = null)
+        IRecalcService? recalcService = null, IAppLog? log = null, System.Reactive.Concurrency.IScheduler? frameScheduler = null)
     {
         _dialogs = dialogs;
         _log = log ?? new MemoryAppLog();
@@ -41,7 +42,9 @@ public partial class MainViewModel : ViewModelBase
                   ? new System.Reactive.Concurrency.SynchronizationContextScheduler(context)
                   : System.Reactive.Concurrency.ImmediateScheduler.Instance);
         _recalc = recalcService ?? new RecalcService();
-        Chart = new CrossPlotModel(pointsService, _ui);
+        Chart = new CrossPlotModel(pointsService, _ui, frameScheduler);
+        // Отклонённые графиком изменения точек — в журнал (DoD «Наблюдаемость»).
+        Chart.Rejected.Subscribe(r => _log.Error($"Изменение точек отклонено: {r.Reason}"));
 
         // Производные свойства: при изменении исходного сообщаем и о зависимом.
         Chart.WhenAnyValue(x => x.Mode).Subscribe(_ =>

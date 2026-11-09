@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Reactive.Concurrency;
 using System.Reactive.Subjects;
 using KrossPlot.Chart;
@@ -10,6 +9,7 @@ namespace KrossPlot.Tests;
 /// Асинхронный вход точек (T19, US-7, сценарии 1–4) по таблице контракта этапа 3.
 /// Кадр (16 мс) отсчитывают виртуальные часы TestScheduler — без настоящего ожидания.
 /// </summary>
+[Collection(RealTimeCollection.Name)]
 public class PointChangeTests
 {
     private static readonly long FrameTicks = CrossPlotModel.Frame.Ticks;
@@ -82,16 +82,19 @@ public class PointChangeTests
     }
 
     [Fact]
-    public void Изменения_с_другого_потока_доходят_до_модели()
+    public async Task Изменения_с_другого_потока_доходят_до_модели()
     {
+        // Здесь настоящие часы кадров и пул потоков; «UI-поток» — немедленный, поэтому пачки применяются в потоке таймера.
         using var model = new CrossPlotModel(new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance),
             ImmediateScheduler.Instance);
-        var done = new ManualResetEventSlim();
-        using var _ = model.WhenPointsCount(500, done);
 
         model.Connect(Observable.Range(0, 500).Select(i => (PointChange)new PointChange.Add(P(i))).SubscribeOn(TaskPoolScheduler.Default));
 
-        Assert.True(done.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        // Опрашиваем состояние, а не ждём событие: присваивание списка точек атомарно, а на опросе не теряется ни одно уведомление.
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (model.Points.Count < 500 && DateTime.UtcNow < deadline)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+
         Assert.Equal(Enumerable.Range(0, 500).Select(i => P(i)), model.Points);
     }
 
@@ -222,20 +225,5 @@ public class PointChangeTests
         var rejected = Assert.Single(s.Rejected);
         Assert.Null(rejected.Change);
         Assert.Contains("прибор отключился", rejected.Reason);
-    }
-}
-
-internal static class PointChangeTestExtensions
-{
-    /// <summary>Сигнал, когда точек станет <paramref name="count"/>.</summary>
-    public static IDisposable WhenPointsCount(this CrossPlotModel model, int count, ManualResetEventSlim done)
-    {
-        void Handler(object? sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName == nameof(CrossPlotModel.Points) && model.Points.Count == count)
-                done.Set();
-        }
-        model.PropertyChanged += Handler;
-        return System.Reactive.Disposables.Disposable.Create(() => model.PropertyChanged -= Handler);
     }
 }

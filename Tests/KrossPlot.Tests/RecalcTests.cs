@@ -187,7 +187,7 @@ public class RecalcTests
         var time = new TestScheduler();
         var vm = new MainViewModel(new NullFileDialogService(), null,
             new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance),
-            ImmediateScheduler.Instance, new RecalcService(time), log);
+            ImmediateScheduler.Instance, new RecalcService(time), log, frameScheduler: time);
         return (vm, time);
     }
 
@@ -201,7 +201,7 @@ public class RecalcTests
         vm.ScriptText = "if (c == 100) { int zero = 0; int k = 1 / zero; } return Point(x + 1, y, c);";
 
         await vm.RecalculateCommand.Execute();
-        await Until(() => vm.Chart.Points[0].X == 2.5);
+        await AdvanceUntil(time, () => vm.Chart.Points[0].X == 2.5);
         await AdvanceUntil(time, () => log.Lines.Any(l => l.Contains("Точка №2"))); // точка 2 падает
         await AdvanceUntil(time, () => vm.Chart.Points[2].X == 1);                         // а точка 3 считается дальше
 
@@ -222,7 +222,8 @@ public class RecalcTests
         await vm.RecalculateCommand.Execute();   // компиляция шаблона и запуск
         Assert.True(vm.IsRunning);
         // Шаг скрипта идёт в пуле потоков — ждём, пока первая точка досчитается.
-        await Until(() => vm.Chart.Points[0].X == 2.5 && vm.Chart.HiddenPoints.Count == 0);
+        // Изменения точек график применяет пачками раз в кадр по тем же виртуальным часам — двигаем их.
+        await AdvanceUntil(time, () => vm.Chart.Points[0].X == 2.5 && vm.Chart.HiddenPoints.Count == 0);
 
         Assert.Equal(new PlotPoint(2.5, 2, 40), vm.Chart.Points[0]);
         Assert.Empty(vm.Chart.HiddenPoints);
@@ -278,8 +279,8 @@ public class RecalcTests
         vm.RecreateCount = "3";
 
         await vm.RecreateCommand.Execute();
-        time.AdvanceBy(TimeSpan.FromMilliseconds(1).Ticks); // виртуальное время выполняет и действия «на сейчас» только при сдвиге
-        Assert.Single(vm.Chart.Points); // первая — сразу
+        time.AdvanceBy(CrossPlotModel.Frame.Ticks); // первая точка — сразу, на графике — с ближайшим кадром
+        Assert.Single(vm.Chart.Points);
         Assert.Equal(new AxisRange(10, 20), vm.Chart.XRange);
         Assert.Equal(new AxisRange(-5, 5.5), vm.Chart.YRange);
 
@@ -333,6 +334,34 @@ public class RecalcTests
         Assert.Equal(2, vm.Chart.Points.Count); // от первой работы ничего не добавилось
     }
 
+    // --- Работа как источник асинхронного входа графика (T20) ---
+
+    [Fact]
+    public void События_работы_превращаются_в_изменения_точек()
+    {
+        var p = new PlotPoint(1, 2, 3);
+
+        Assert.Equal([new PointChange.Hide(4)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Started, 4, p)));
+        Assert.Equal([new PointChange.Update(4, p), new PointChange.Show(4)],
+            MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Finished, 4, p)));
+        Assert.Equal([new PointChange.Show(4)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Failed, 4, p, "ошибка")));
+        Assert.Equal([new PointChange.Add(p)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Added, 0, p)));
+    }
+
+    [Fact]
+    public void Отклонённое_графиком_изменение_пишется_в_журнал()
+    {
+        var log = new MemoryAppLog();
+        var (vm, time) = Model(log);
+        vm.Chart.Points = Golden;
+
+        vm.Chart.Connect(Observable.Return<PointChange>(new PointChange.Update(99, new PlotPoint(0, 0, 0))));
+        time.AdvanceBy(CrossPlotModel.Frame.Ticks);
+
+        Assert.Equal(Golden, vm.Chart.Points);
+        Assert.Contains(log.Lines, l => l.StartsWith("[ошибка] Изменение точек отклонено: нет точки с номером 99"));
+    }
+
     /// <summary>Диалог-заглушка: «пользователь открыл» файл с двумя точками.</summary>
     private sealed class TwoPointsFile : IFileDialogService
     {
@@ -347,7 +376,7 @@ public class RecalcTests
         var time = new TestScheduler();
         var vm = new MainViewModel(new TwoPointsFile(), null,
             new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance),
-            ImmediateScheduler.Instance, new RecalcService(time));
+            ImmediateScheduler.Instance, new RecalcService(time), frameScheduler: time);
         vm.RecreateCount = "100";
         await vm.RecreateCommand.Execute();
         time.AdvanceBy(TimeSpan.FromMilliseconds(1100).Ticks);

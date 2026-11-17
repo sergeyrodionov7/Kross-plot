@@ -80,6 +80,7 @@ public partial class CrossPlot : Control
 
     private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.FromRgb(0xE6, 0xE6, 0xE6)), 1);
 
+    /// <summary>Общая настройка контрола: какие свойства требуют перерисовки и что график может получать фокус.</summary>
     static CrossPlot()
     {
         AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty, XRangeProperty, YRangeProperty,
@@ -137,7 +138,10 @@ public partial class CrossPlot : Control
         set => SetValue(FontSizeProperty, value);
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Рисует график: фон, сетку и подписи осей, названия осей, цветовую шкалу,
+    /// затем точки (операцией Skia) и поверх них — полигоны и рамку зума.
+    /// </summary>
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
@@ -169,6 +173,7 @@ public partial class CrossPlot : Control
         context.Custom(new OverlayDrawOperation(bounds, BuildOverlay(map)));
     }
 
+    /// <summary>Высота строки подписей оси X; если подписей нет — по размеру шрифта.</summary>
     private double XLabelHeight((double, FormattedText Text)[] xLabels) =>
         xLabels.Length > 0 ? xLabels[0].Text.Height : FontSize;
 
@@ -233,6 +238,7 @@ public partial class CrossPlot : Control
         return (xRange is { } x ? NiceAxis.ForRange(x) : autoX, yRange is { } y ? NiceAxis.ForRange(y) : autoY);
     }
 
+    /// <summary>Оси по данным: находит наименьшие и наибольшие X и Y и подбирает «круглые» деления. Без точек — 0…1.</summary>
     private static (NiceAxis X, NiceAxis Y) AutoAxes(IReadOnlyList<PlotPoint> points)
     {
         if (points.Count == 0)
@@ -250,6 +256,7 @@ public partial class CrossPlot : Control
         return (NiceAxis.FromData(minX, maxX), NiceAxis.FromData(minY, maxY));
     }
 
+    /// <summary>Готовит текст подписи для каждого деления оси.</summary>
     private (double Value, FormattedText Text)[] Labels(NiceAxis axis)
     {
         var ticks = axis.Ticks();
@@ -285,6 +292,7 @@ public partial class CrossPlot : Control
         return new Rect(left, top, Math.Max(0, bounds.Width - left - right), Math.Max(0, bounds.Height - top - bottom));
     }
 
+    /// <summary>Рисует сетку, чёрточки делений, подписи под осью X и слева от оси Y и рамку области графика.</summary>
     private void DrawGridAndTicks(DrawingContext context, Rect plot, AxisMap map, NiceAxis xAxis, NiceAxis yAxis,
         (double Value, FormattedText Text)[] xLabels, (double Value, FormattedText Text)[] yLabels)
     {
@@ -313,8 +321,10 @@ public partial class CrossPlot : Control
     /// <summary>Пересчёт координат данных в пиксели области графика (ось Y направлена вверх).</summary>
     internal readonly record struct AxisMap(Rect Plot, NiceAxis X, NiceAxis Y)
     {
+        /// <summary>Значение X → пиксель по горизонтали.</summary>
         public double ToScreenX(double x) => Plot.Left + (x - X.Min) / (X.Max - X.Min) * Plot.Width;
 
+        /// <summary>Значение Y → пиксель по вертикали (больше Y — выше на экране).</summary>
         public double ToScreenY(double y) => Plot.Bottom - (y - Y.Min) / (Y.Max - Y.Min) * Plot.Height;
 
         /// <summary>Обратный пересчёт: пиксель области графика → значение X.</summary>
@@ -340,6 +350,10 @@ public partial class CrossPlot : Control
 
     private PointsCache? _cache;
 
+    /// <summary>
+    /// Данные для отрисовки точек: цвет каждой точки и кусок штампа.
+    /// Пересчитываются, только если сменились точки, шкала или скрытые точки; иначе берётся прошлый кэш.
+    /// </summary>
     private PointsCache CacheFor(IReadOnlyList<PlotPoint> points, ColorScale scale)
     {
         var hidden = HiddenPoints;
@@ -390,6 +404,7 @@ public partial class CrossPlot : Control
 
         public static SKImage Image => _image ??= Create();
 
+        /// <summary>Рисует картинку-штамп: белый сглаженный кружок на прозрачном фоне.</summary>
         private static SKImage Create()
         {
             using var surface = SKSurface.Create(new SKImageInfo(Size, Size, SKColorType.Rgba8888, SKAlphaType.Premul));
@@ -408,17 +423,25 @@ public partial class CrossPlot : Control
     /// </summary>
     public long RenderedFrames => System.Threading.Interlocked.Read(ref _renderedFrames);
 
+    /// <summary>Операция Skia, которая рисует все точки одним вызовом DrawAtlas в потоке отрисовки.</summary>
     private sealed class PointsDrawOperation(Rect bounds, Rect plot, PointsCache cache, AxisMap map, CrossPlot owner)
         : ICustomDrawOperation
     {
         public Rect Bounds => bounds;
 
+        /// <summary>Попадает ли точка экрана в область, которую занимает операция.</summary>
         public bool HitTest(Point p) => bounds.Contains(p);
 
+        /// <summary>Каждый кадр рисуем заново: две операции считаем разными.</summary>
         public bool Equals(ICustomDrawOperation? other) => false;
 
+        /// <summary>Освобождать нечего: кисть создаётся и удаляется внутри Render.</summary>
         public void Dispose() { }
 
+        /// <summary>
+        /// Рисует точки: для каждой — сдвиг штампа в её координаты, затем один вызов DrawAtlas с цветами точек.
+        /// После отрисовки увеличивает счётчик кадров RenderedFrames.
+        /// </summary>
         public void Render(ImmediateDrawingContext context)
         {
             var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();

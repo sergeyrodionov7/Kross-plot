@@ -9,6 +9,7 @@ namespace KrossPlot.Tests;
 /// <summary>Выгрузка точек в CSV (задача T4, история US-1, сценарий 3).</summary>
 public class CsvPointWriterTests
 {
+    /// <summary>Выгружает точки в память и возвращает получившийся текст.</summary>
     private static async Task<string> Write(IReadOnlyList<PlotPoint> points)
     {
         using var stream = new MemoryStream();
@@ -54,10 +55,13 @@ public class CsvPointWriterTests
     /// <summary>Диалог-заглушка сохранения: пишет в память и отдаёт написанное.</summary>
     private sealed class MemoryDialogs : IFileDialogService
     {
+        /// <summary>Сюда попадает всё, что «сохранили в файл».</summary>
         public MemoryStream Saved { get; } = new();
 
+        /// <summary>Открытие в этих тестах не нужно: как будто диалог закрыли.</summary>
         public Task<Stream?> OpenCsvAsync() => Task.FromResult<Stream?>(null);
 
+        /// <summary>«Пользователь выбрал файл»: запись идёт в <see cref="Saved"/>.</summary>
         public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(new NonClosingStream(Saved));
     }
 
@@ -69,6 +73,7 @@ public class CsvPointWriterTests
         public override bool CanWrite => inner.CanWrite;
         public override long Length => inner.Length;
         public override long Position { get => inner.Position; set => inner.Position = value; }
+        /// <summary>Остальные члены просто передают вызов внутреннему потоку; закрытие (Dispose) не передаётся.</summary>
         public override void Flush() => inner.Flush();
         public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
         public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);

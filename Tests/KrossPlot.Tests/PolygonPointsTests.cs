@@ -78,6 +78,7 @@ public class PolygonPointsTests
         Assert.All(single, r => Assert.Equal("", r.Polygon));
     }
 
+    /// <summary>Модель главного экрана с четырьмя точками, где всё считается мгновенно; буфер обмена можно подставить свой.</summary>
     private static MainViewModel PanelModel(MemoryClipboardService? clipboard = null)
     {
         // Всё мгновенно: и затишье, и фон, и возврат в UI-поток.

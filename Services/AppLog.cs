@@ -11,8 +11,10 @@ namespace KrossPlot.Services;
 /// </summary>
 public interface IAppLog
 {
+    /// <summary>Записать обычное событие: загрузка, выгрузка, запуск или остановка работы.</summary>
     void Info(string message);
 
+    /// <summary>Записать ошибку: неверный файл, ошибка скрипта на точке, отклонённое изменение.</summary>
     void Error(string message);
 }
 
@@ -30,10 +32,16 @@ public sealed class FileAppLog(string path) : IAppLog
 
     public string FilePath { get; } = path;
 
+    /// <summary>Пишет строку с уровнем «инфо».</summary>
     public void Info(string message) => Write("инфо", message);
 
+    /// <summary>Пишет строку с уровнем «ошибка».</summary>
     public void Error(string message) => Write("ошибка", message);
 
+    /// <summary>
+    /// Добавляет в файл строку «дата время [уровень] сообщение». Папку создаёт при необходимости.
+    /// Запись под замком: журнал пишут и UI-поток, и фоновые потоки.
+    /// </summary>
     private void Write(string level, string message)
     {
         var line = $"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} [{level}] {message}{Environment.NewLine}";
@@ -58,9 +66,12 @@ public sealed class FileAppLog(string path) : IAppLog
 /// <summary>Журнал в памяти — для визуального редактора и тестов.</summary>
 public sealed class MemoryAppLog : IAppLog
 {
+    /// <summary>Записанные строки в порядке появления.</summary>
     public List<string> Lines { get; } = [];
 
+    /// <summary>Добавляет строку «[инфо] сообщение».</summary>
     public void Info(string message) => Lines.Add("[инфо] " + message);
 
+    /// <summary>Добавляет строку «[ошибка] сообщение».</summary>
     public void Error(string message) => Lines.Add("[ошибка] " + message);
 }

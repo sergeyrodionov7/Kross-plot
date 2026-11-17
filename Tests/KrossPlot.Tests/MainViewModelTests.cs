@@ -10,8 +10,10 @@ public class MainViewModelTests
     /// <summary>Диалог-заглушка: «пользователь выбрал» заранее заданный текст CSV.</summary>
     private sealed class FakeDialogs(string csv) : IFileDialogService
     {
+        /// <summary>Отдаёт заданный текст CSV как открытый файл.</summary>
         public Task<Stream?> OpenCsvAsync() => Task.FromResult<Stream?>(new MemoryStream(Encoding.UTF8.GetBytes(csv)));
 
+        /// <summary>Сохранение в этих тестах не нужно: как будто диалог закрыли.</summary>
         public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
     }
 

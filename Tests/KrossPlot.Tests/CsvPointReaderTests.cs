@@ -10,9 +10,11 @@ namespace KrossPlot.Tests;
 /// </summary>
 public class CsvPointReaderTests
 {
+    /// <summary>Читает точки из текста CSV, как из файла.</summary>
     private static Task<IReadOnlyList<PlotPoint>> Read(string csv) =>
         CsvPointReader.ReadAsync(new MemoryStream(Encoding.UTF8.GetBytes(csv)));
 
+    /// <summary>Читает текст CSV и проверяет, что чтение кончилось ошибкой формата; возвращает эту ошибку.</summary>
     private static async Task<CsvFormatException> ReadError(string csv) =>
         await Assert.ThrowsAsync<CsvFormatException>(() => Read(csv));
 
@@ -100,6 +102,7 @@ public class CsvPointReaderTests
         Assert.Null(error.LineNumber);
     }
 
+    /// <summary>Текст CSV из <paramref name="count"/> правильных строк «номер;1;50».</summary>
     private static string Rows(int count)
     {
         var sb = new StringBuilder();

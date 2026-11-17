@@ -28,6 +28,7 @@ internal static class NameTypeface
         return find(codepoint) ?? primary;
     }
 
+    /// <summary>Первый символ текста (кроме пробелов), которого нет в шрифте; null — шрифт рисует весь текст.</summary>
     private static int? FirstMissing(string text, SKTypeface typeface)
     {
         for (var i = 0; i < text.Length; i += char.IsSurrogatePair(text, i) ? 2 : 1)
@@ -39,6 +40,7 @@ internal static class NameTypeface
         return null;
     }
 
+    /// <summary>Ищет в системе шрифт с нужным символом и запоминает найденный, чтобы не искать снова.</summary>
     private static SKTypeface? FindInSystem(int codepoint) =>
         Fallbacks.TryGetValue(codepoint, out var cached)
             ? cached

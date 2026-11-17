@@ -9,7 +9,7 @@ namespace KrossPlot.Chart;
 /// </summary>
 public partial class CrossPlot
 {
-    /// <inheritdoc/>
+    /// <summary>Нажатие мыши: правая кнопка — меню полигона; левая — по очереди шкала, подписи осей, зум, вершина полигона.</summary>
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -29,7 +29,7 @@ public partial class CrossPlot
             e.Handled = true;
     }
 
-    /// <inheritdoc/>
+    /// <summary>Движение мыши: продолжает перетаскивание опоры или зум и подбирает курсор под то, что под мышью.</summary>
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
@@ -45,7 +45,7 @@ public partial class CrossPlot
             : Cursor.Default;
     }
 
-    /// <inheritdoc/>
+    /// <summary>Кнопку отпустили: заканчивает перетаскивание опоры или зум.</summary>
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
@@ -53,7 +53,7 @@ public partial class CrossPlot
             e.Handled = true;
     }
 
-    /// <inheritdoc/>
+    /// <summary>Мышь «отобрали» (например, всплыло окно): перетаскивание и зум прерываются.</summary>
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);

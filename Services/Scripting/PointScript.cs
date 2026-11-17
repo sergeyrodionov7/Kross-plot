@@ -64,12 +64,14 @@ public sealed class PointScript
 
     private readonly ScriptRunner<PlotPoint> _run;
 
+    /// <summary>Создаётся только через Compile: готовый скрипт и предел времени на одну точку.</summary>
     private PointScript(ScriptRunner<PlotPoint> run, TimeSpan stepLimit)
     {
         _run = run;
         StepLimit = stepLimit;
     }
 
+    /// <summary>Сколько может длиться шаг для одной точки; дольше — ScriptTimeoutException.</summary>
     public TimeSpan StepLimit { get; }
 
     /// <summary>
@@ -152,6 +154,7 @@ public sealed class PointScript
     private static void Abandon(Task work) =>
         _ = work.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
 
+    /// <summary>Текст ошибки компиляции для пользователя: «Строка N: сообщение компилятора».</summary>
     private static string Describe(Diagnostic d)
     {
         var line = d.Location.GetLineSpan().StartLinePosition.Line + 1;
@@ -165,32 +168,38 @@ public sealed class PointScript
         return new LoopGuard().Visit(tree.GetRoot()).ToFullString();
     }
 
+    /// <summary>Переписывает код скрипта: в начало тела каждого цикла вставляет проверку отмены, чтобы «Стоп» прерывал даже бесконечный цикл.</summary>
     private sealed class LoopGuard : CSharpSyntaxRewriter
     {
         private static readonly StatementSyntax Check =
             SyntaxFactory.ParseStatement("__ct.ThrowIfCancellationRequested();");
 
+        /// <summary>Тело цикла с проверкой отмены первой строкой; одиночный оператор оборачивается в блок { }.</summary>
         private static BlockSyntax Guard(StatementSyntax body) =>
             body is BlockSyntax block ? block.WithStatements(block.Statements.Insert(0, Check)) : SyntaxFactory.Block(Check, body);
 
+        /// <summary>Цикл while: сначала обрабатываем вложенные циклы, затем вставляем проверку в его тело.</summary>
         public override SyntaxNode? VisitWhileStatement(WhileStatementSyntax node)
         {
             var visited = (WhileStatementSyntax)base.VisitWhileStatement(node)!;
             return visited.WithStatement(Guard(visited.Statement));
         }
 
+        /// <summary>Цикл do … while: то же самое.</summary>
         public override SyntaxNode? VisitDoStatement(DoStatementSyntax node)
         {
             var visited = (DoStatementSyntax)base.VisitDoStatement(node)!;
             return visited.WithStatement(Guard(visited.Statement));
         }
 
+        /// <summary>Цикл for: то же самое.</summary>
         public override SyntaxNode? VisitForStatement(ForStatementSyntax node)
         {
             var visited = (ForStatementSyntax)base.VisitForStatement(node)!;
             return visited.WithStatement(Guard(visited.Statement));
         }
 
+        /// <summary>Цикл foreach: то же самое.</summary>
         public override SyntaxNode? VisitForEachStatement(ForEachStatementSyntax node)
         {
             var visited = (ForEachStatementSyntax)base.VisitForEachStatement(node)!;

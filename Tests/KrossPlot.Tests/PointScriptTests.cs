@@ -17,6 +17,7 @@ public class PointScriptTests
     /// </summary>
     private static PointScript Compile(string code) => Compile(code, PointScript.DefaultStepLimit);
 
+    /// <summary>Компилирует скрипт с заданным пределом шага и проверяет, что ошибок компиляции нет.</summary>
     private static PointScript Compile(string code, TimeSpan limit)
     {
         var (script, errors) = PointScript.Compile(code, limit);

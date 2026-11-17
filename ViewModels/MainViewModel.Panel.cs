@@ -73,8 +73,13 @@ public partial class MainViewModel
     /// <summary>Удаляет полигон из панели (то же, что правый щелчок по нему на графике).</summary>
     public ReactiveCommand<PlotPolygon, RxVoid> DeletePolygonCommand { get; private set; } = null!;
 
+    /// <summary>Свернуть или развернуть правую панель.</summary>
     public ReactiveCommand<RxVoid, RxVoid> TogglePanelCommand { get; private set; } = null!;
 
+    /// <summary>
+    /// Создаёт команды панели и подписки: заголовок и подсказка обновляются вслед за полигонами и строками,
+    /// любая смена сортировки сразу пересортировывает список. Без полигонов сортировка сбрасывается на «№».
+    /// </summary>
     private void CreatePanelCommands()
     {
         Chart.WhenAnyValue(x => x.Polygons).Subscribe(polygons =>
@@ -113,12 +118,14 @@ public partial class MainViewModel
             ApplySort();
         });
 
+    /// <summary>Щелчок по заголовку столбца: тот же столбец — сменить направление, другой — сортировать по нему по возрастанию.</summary>
     private void SortBy(PanelColumn column)
     {
         SortDescending = SortColumn == column && !SortDescending;
         SortColumn = column;
     }
 
+    /// <summary>Сортирует готовый список по выбранному столбцу и направлению; при равенстве — по номеру точки.</summary>
     private void ApplySort()
     {
         IEnumerable<PointRef> rows = _computedRows;
@@ -135,12 +142,14 @@ public partial class MainViewModel
         PanelRows = rows.ToArray();
     }
 
+    /// <summary>«Копировать»: кладёт показанные строки в буфер обмена и сообщает, сколько скопировано.</summary>
     private async Task CopyPanelAsync()
     {
         await _clipboard.SetTextAsync(PanelCsv(PanelRows));
         Status = $"Скопировано строк — {PanelRows.Count}";
     }
 
+    /// <summary>Строки панели как CSV «номер;X;Y;C» с десятичной точкой — по строке на точку.</summary>
     public static string PanelCsv(IEnumerable<PointRef> rows) =>
         string.Join('\n', rows.Select(r => string.Join(';',
             r.Number.ToString(CultureInfo.InvariantCulture),

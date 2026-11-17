@@ -14,6 +14,7 @@ namespace KrossPlot;
     Url = "https://docs.avaloniaui.net/docs/concepts/view-locator")]
 public class ViewLocator : IDataTemplate
 {
+    /// <summary>Создаёт представление по имени модели: «…ViewModels.XxxViewModel» → «…Views.XxxView». Не нашлось — текст «Not Found».</summary>
     public Control? Build(object? param)
     {
         if (param is null)
@@ -30,6 +31,7 @@ public class ViewLocator : IDataTemplate
         return new TextBlock { Text = "Not Found: " + name };
     }
 
+    /// <summary>Этот шаблон годится для любых моделей представления приложения.</summary>
     public bool Match(object? data)
     {
         return data is ViewModelBase;

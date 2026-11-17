@@ -17,6 +17,7 @@ public class ScaleEditingTests
     private static readonly Color Red = Color.Parse("#FF0000");
     private static readonly Color Blue = Color.Parse("#0000FF");
 
+    /// <summary>Окно 800×600 с графиком из одной точки и заданной цветовой шкалой, уже нарисованное.</summary>
     private static (Window Window, CrossPlot Plot) Show(ColorScale scale)
     {
         var plot = new CrossPlot { Points = [new PlotPoint(0, 0, 40)], ColorScale = scale };
@@ -26,6 +27,7 @@ public class ScaleEditingTests
         return (window, plot);
     }
 
+    /// <summary>Щелчок левой кнопкой в точке окна.</summary>
     private static void Click(Window window, Point p)
     {
         window.MouseDown(p, MouseButton.Left);
@@ -33,9 +35,11 @@ public class ScaleEditingTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Все кнопки в открытом окошке опоры: образцы палитры и «Удалить опору».</summary>
     private static IEnumerable<Button> MenuButtons(CrossPlot plot) =>
         plot.StopMenuContent!.GetLogicalDescendants().OfType<Button>();
 
+    /// <summary>Нажимает кнопку так, как будто по ней щёлкнули.</summary>
     private static void Press(Button button)
     {
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

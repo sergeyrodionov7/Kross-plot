@@ -11,6 +11,7 @@ namespace KrossPlot.Tests;
 /// <summary>Названия осей вдоль осей и их правка щелчком.</summary>
 public class AxisTitleTests
 {
+    /// <summary>Окно 800×600 с графиком из двух точек (0; 0) и (10; 10), уже нарисованное.</summary>
     private static (Window Window, CrossPlot Plot) Show()
     {
         var plot = new CrossPlot { Points = [new PlotPoint(0, 0, 0), new PlotPoint(10, 10, 100)] };
@@ -20,6 +21,7 @@ public class AxisTitleTests
         return (window, plot);
     }
 
+    /// <summary>Щёлкает по названию оси, заменяет текст в поле ввода на <paramref name="text"/> и нажимает <paramref name="finish"/> (по умолчанию Enter).</summary>
     private static void EditTitle(Window window, CrossPlot plot, AxisTitle axis, string text, PhysicalKey finish = PhysicalKey.Enter)
     {
         var center = plot.EditableTitleArea(axis).Center;

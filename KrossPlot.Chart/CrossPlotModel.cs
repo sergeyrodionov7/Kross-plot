@@ -36,7 +36,7 @@ public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
                           : ImmediateScheduler.Instance);
         _frameScheduler = frameScheduler ?? DefaultScheduler.Instance;
         _panelSubscription = (pointsService ?? new PolygonPointsService())
-            .PointsInPolygons(this.WhenAnyValue(x => x.Points), this.WhenAnyValue(x => x.Polygons))
+            .PointsInPolygons(this.WhenAnyValue(x => x.Points).Select(_ => Snapshot), this.WhenAnyValue(x => x.Polygons))
             .ObserveOn(UiScheduler)
             .Subscribe(rows => PointsInPolygons = rows);
     }
@@ -44,9 +44,64 @@ public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
     /// <summary>UI-поток модели: сюда возвращаются результаты фоновых расчётов.</summary>
     public IScheduler UiScheduler { get; }
 
-    /// <summary>Точки графика.</summary>
-    [Reactive]
-    public partial IReadOnlyList<PlotPoint> Points { get; set; } = [];
+    /// <summary>Наибольшее число точек: добавление сверх него отклоняется (<see cref="PointChangeRejectedKind.Limit"/>).</summary>
+    public const int MaxPoints = 30_000;
+
+    private IReadOnlyList<PlotPoint> _points = [];
+    private IReadOnlyList<long> _pointKeys = [];
+    private PointsSnapshot _snapshot = PointsSnapshot.Empty;
+
+    /// <summary>Следующий свободный ключ: ключи не переиспользуются, даже если точку удалили.</summary>
+    private long _nextKey;
+
+    /// <summary>
+    /// Точки графика. Если задать набор напрямую, ключи точек нумеруются заново: 0, 1, 2 …
+    /// (новый набор — новые ключи). Изменения через <see cref="Connect"/> ключи сохраняют.
+    /// </summary>
+    public IReadOnlyList<PlotPoint> Points
+    {
+        get => _points;
+        set => SetPoints(value, null);
+    }
+
+    /// <summary>
+    /// Постоянные ключи точек — в том же порядке, что <see cref="Points"/>, по возрастанию (ТЗ v3, US-9).
+    /// Ключ точки не меняется, когда другие точки удаляют; удалённый ключ больше не выдаётся.
+    /// </summary>
+    public IReadOnlyList<long> PointKeys => _pointKeys;
+
+    /// <summary>
+    /// Неизменяемый снимок точек с ключами. Обновляется вместе с <see cref="Points"/>;
+    /// читать можно из любого потока — так фоновые работы выбирают, какую точку менять.
+    /// </summary>
+    public PointsSnapshot Snapshot => Volatile.Read(ref _snapshot);
+
+    /// <summary>
+    /// Ставит новый набор точек и ключей одним шагом: сначала ключи и снимок, потом уведомления —
+    /// чтобы подписчик на <see cref="Points"/> уже видел согласованные ключи.
+    /// <paramref name="keys"/> = null — ключи нумеруются заново с 0.
+    /// </summary>
+    private void SetPoints(IReadOnlyList<PlotPoint> points, IReadOnlyList<long>? keys)
+    {
+        if (keys is null)
+        {
+            if (ReferenceEquals(points, _points))
+                return;
+            var fresh = new long[points.Count];
+            for (var i = 0; i < fresh.Length; i++)
+                fresh[i] = i;
+            keys = fresh;
+            _nextKey = points.Count;
+        }
+
+        this.RaisePropertyChanging(nameof(Points));
+        this.RaisePropertyChanging(nameof(PointKeys));
+        _points = points;
+        _pointKeys = keys;
+        Volatile.Write(ref _snapshot, new PointsSnapshot(keys, points));
+        this.RaisePropertyChanged(nameof(Points));
+        this.RaisePropertyChanged(nameof(PointKeys));
+    }
 
     /// <summary>Номера точек (с 0), которые сейчас не рисуются — например, их пересчитывает скрипт.</summary>
     [Reactive]
@@ -102,6 +157,7 @@ public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
     public void Dispose()
     {
         Disconnect();
+        _incomingSubscription?.Dispose();
         _panelSubscription.Dispose();
         _rejected.OnCompleted();
     }

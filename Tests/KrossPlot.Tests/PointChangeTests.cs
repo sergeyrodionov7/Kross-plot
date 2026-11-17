@@ -1,6 +1,9 @@
 using System.Reactive.Concurrency;
+using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using KrossPlot.Chart;
+using KrossPlot.Services;
+using KrossPlot.ViewModels;
 using Microsoft.Reactive.Testing;
 
 namespace KrossPlot.Tests;
@@ -14,13 +17,19 @@ public class PointChangeTests
 {
     private static readonly long FrameTicks = CrossPlotModel.Frame.Ticks;
 
+    /// <summary>Модель графика на виртуальных часах кадров: собирает отказы и считает, сколько раз сообщалось об изменении Points.</summary>
     private sealed class Setup : IDisposable
     {
+        /// <summary>Виртуальные часы кадров: время идёт, только когда тест его двигает.</summary>
         public TestScheduler Time { get; } = new();
+        /// <summary>Проверяемая модель графика.</summary>
         public CrossPlotModel Model { get; }
+        /// <summary>Все отклонённые изменения в порядке появления.</summary>
         public List<PointChangeRejected> Rejected { get; } = [];
+        /// <summary>Сколько раз модель сообщила об изменении Points.</summary>
         public int PointsNotifications { get; private set; }
 
+        /// <summary>Создаёт модель; <paramref name="ui"/> — куда она возвращает результаты (по умолчанию сразу, в том же потоке).</summary>
         public Setup(IScheduler? ui = null)
         {
             Model = new CrossPlotModel(new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance),
@@ -33,13 +42,17 @@ public class PointChangeTests
             };
         }
 
+        /// <summary>Сдвигает часы на один кадр: модель применяет накопленную пачку изменений.</summary>
         public void NextFrame() => Time.AdvanceBy(FrameTicks);
 
+        /// <summary>Обнуляет счётчик уведомлений перед проверяемым шагом.</summary>
         public void ResetNotifications() => PointsNotifications = 0;
 
+        /// <summary>Отключает модель от источников.</summary>
         public void Dispose() => Model.Dispose();
     }
 
+    /// <summary>Короткая запись точки для тестов: X = Y = <paramref name="x"/>, C по умолчанию 50.</summary>
     private static PlotPoint P(double x, double c = 50) => new(x, x, c);
 
     [Fact]
@@ -99,6 +112,49 @@ public class PointChangeTests
     }
 
     [Fact]
+    public async Task Удаление_считаемой_точки_отбрасывает_результат_на_настоящих_потоках()
+    {
+        using var model = new CrossPlotModel(new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance),
+            ImmediateScheduler.Instance);
+        model.Points = [P(1), P(2)];
+
+        var stepStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishStep = new TaskCompletionSource<PlotPoint>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pointRemoved = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var keyRejected = new TaskCompletionSource<PointChangeRejected>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CrossPlotModel.Points) && model.Points.Count == 1)
+                pointRemoved.TrySetResult(true);
+        };
+        using var rejected = model.Rejected.Subscribe(r =>
+        {
+            if (r.Kind == PointChangeRejectedKind.KeyMissing)
+                keyRejected.TrySetResult(r);
+        });
+
+        var recalc = new RecalcService().Recalculate(() => model.Snapshot, async (point, token) =>
+        {
+            stepStarted.TrySetResult(true);
+            return await finishStep.Task.WaitAsync(token);
+        }, TimeSpan.FromSeconds(30)); // второй шаг не начнётся, пока проверяем устаревший результат
+        using var recalcConnection = model.Connect(recalc.SelectMany(MainViewModel.ToChanges));
+        await stepStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        var removal = new Subject<PointChange>();
+        using var removeConnection = model.Connect(removal);
+        removal.OnNext(new PointChange.RemoveKey(0));
+        await pointRemoved.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        finishStep.SetResult(P(101)); // результат для ключа 0 уже устарел
+        var rejectedChange = await keyRejected.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Contains("нет точки с ключом 0", rejectedChange.Reason);
+        Assert.Equal([P(2)], model.Points); // чужая точка не получила результат удалённой
+    }
+
+    [Fact]
     public void После_отключения_неприменённые_изменения_отбрасываются()
     {
         using var s = new Setup();
@@ -115,21 +171,26 @@ public class PointChangeTests
     }
 
     [Fact]
-    public void Новое_подключение_отключает_прежнее()
+    public void Подключения_живут_одновременно_отключение_одного_не_трогает_другие()
     {
         using var s = new Setup();
-        var old = new Subject<PointChange>();
-        var fresh = new Subject<PointChange>();
-        var oldConnection = s.Model.Connect(old);
-        old.OnNext(new PointChange.Add(P(1)));
+        var first = new Subject<PointChange>();
+        var second = new Subject<PointChange>();
+        var firstConnection = s.Model.Connect(first);
+        s.Model.Connect(second);
 
-        s.Model.Connect(fresh);
-        oldConnection.Dispose(); // запоздалое отключение старого не трогает новое
-        old.OnNext(new PointChange.Add(P(2)));
-        fresh.OnNext(new PointChange.Add(P(3)));
+        first.OnNext(new PointChange.Add(P(1)));
+        second.OnNext(new PointChange.Add(P(2)));
+        s.NextFrame();
+        Assert.Equal([P(1), P(2)], s.Model.Points); // ТЗ v3: несколько источников сразу
+
+        firstConnection.Dispose();
+        first.OnNext(new PointChange.Add(P(3)));  // отключённый источник больше не слышен
+        second.OnNext(new PointChange.Add(P(4))); // а второй работает дальше
         s.NextFrame();
 
-        Assert.Equal([P(3)], s.Model.Points);
+        Assert.Equal([P(1), P(2), P(4)], s.Model.Points);
+        Assert.Equal([0L, 1, 2], s.Model.PointKeys);
     }
 
     [Fact]

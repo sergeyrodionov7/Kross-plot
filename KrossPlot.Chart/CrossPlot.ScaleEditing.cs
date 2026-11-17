@@ -49,8 +49,10 @@ public partial class CrossPlot
     /// <summary>Последнее сообщение об отказе (например, «не больше 10 опор»); null — отказов не было.</summary>
     internal string? LastScaleMessage { get; private set; }
 
+    /// <summary>Положение на шкале (0–100) → координата X на экране.</summary>
     private double PositionToX(double position) => _scaleBar.Left + position / 100 * _scaleBar.Width;
 
+    /// <summary>Координата X на экране → положение на шкале (0–100); за краями полосы — 0 или 100.</summary>
     private double XToPosition(double x) =>
         _scaleBar.Width > 0 ? Math.Clamp((x - _scaleBar.Left) / _scaleBar.Width * 100, 0, 100) : 0;
 
@@ -73,8 +75,13 @@ public partial class CrossPlot
         return best;
     }
 
+    /// <summary>Попала ли точка экрана на полосу шкалы (с запасом в 2 px сверху и снизу).</summary>
     private bool IsOnScaleBar(Point p) => _scaleBar.Width > 0 && _scaleBar.Inflate(new Thickness(0, 2)).Contains(p);
 
+    /// <summary>
+    /// Нажатие мыши на шкале: по треугольнику опоры — начать перетаскивание, по полосе — добавить опору.
+    /// true — нажатие обработано здесь.
+    /// </summary>
     private bool TryBeginScaleInteraction(Point p, PointerPressedEventArgs e)
     {
         if (StopMarkerAt(p) is { } index)
@@ -91,6 +98,10 @@ public partial class CrossPlot
         return false;
     }
 
+    /// <summary>
+    /// Мышь двигается с зажатой кнопкой: тащим опору, точки перекрашиваются сразу.
+    /// Пока сдвиг меньше 3 px, это ещё щелчок, а не перетаскивание.
+    /// </summary>
     private bool ContinueStopDrag(Point p)
     {
         if (_drag is not { } drag)
@@ -105,6 +116,7 @@ public partial class CrossPlot
         return true;
     }
 
+    /// <summary>Кнопку отпустили: если опору не сдвинули, это был щелчок — открываем палитру опоры.</summary>
     private bool EndStopDrag(PointerReleasedEventArgs e)
     {
         if (_drag is not { } drag)
@@ -130,6 +142,7 @@ public partial class CrossPlot
         OpenStopMenu(index);
     }
 
+    /// <summary>Показывает над курсором, почему действие со шкалой не выполнено, и запоминает текст для тестов.</summary>
     private void ShowScaleMessage(string message)
     {
         LastScaleMessage = message;
@@ -189,6 +202,7 @@ public partial class CrossPlot
         _stopMenu.ShowAt(this, showAtPointer: true);
     }
 
+    /// <summary>Закрывает окошко опоры (палитру или сообщение), если оно открыто.</summary>
     private void CloseStopMenu()
     {
         _stopMenu?.Hide();

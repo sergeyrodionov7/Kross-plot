@@ -88,6 +88,7 @@ public readonly record struct NiceAxis(double Min, double Max, double Step)
         return ticks;
     }
 
+    /// <summary>Убирает погрешность вычислений: значение возле нуля становится ровно 0, остальные округляются (0,30000000004 → 0,3).</summary>
     private double Clean(double value) =>
         Math.Abs(value) < Step * 1e-9 ? 0 : Math.Round(value, Decimals + 6);
 

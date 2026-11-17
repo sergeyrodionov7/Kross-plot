@@ -2,6 +2,7 @@ using System.Reactive.Threading.Tasks;
 using System.Windows.Input;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using KrossPlot.Chart;
 using KrossPlot.Services;
 using KrossPlot.ViewModels;
@@ -65,7 +66,7 @@ public class RecalcTests
                 (500L, PointUpdateKind.Started, 1), (500L, PointUpdateKind.Finished, 1),
                 (1000L, PointUpdateKind.Started, 2), (1000L, PointUpdateKind.Finished, 2),
             ],
-            events.Select(e => (e.Ms, e.Update.Kind, e.Update.Index)));
+            events.Select(e => (e.Ms, e.Update.Kind, (int)e.Update.Key)));
         Assert.Equal(new PlotPoint(2.5, 2, 40), events[1].Update.Point);
     }
 
@@ -80,7 +81,7 @@ public class RecalcTests
         time.AdvanceBy(TimeSpan.FromMilliseconds(1600).Ticks);
 
         Assert.Equal(4, finished.Count);
-        Assert.Equal(0, finished[3].Index);
+        Assert.Equal(0, finished[3].Key);
         Assert.Equal(3.5, finished[3].Point.X); // 1,5 → 2,5 → 3,5
     }
 
@@ -116,10 +117,10 @@ public class RecalcTests
 
         Assert.Null(error);
         var failed = Assert.Single(events, e => e.Kind == PointUpdateKind.Failed);
-        Assert.Equal(1, failed.Index);
+        Assert.Equal(1, failed.Key);
         Assert.Equal(Golden[1], failed.Point); // прежние значения
         Assert.StartsWith("Точка №2: деление на ноль", failed.Error);
-        Assert.Contains(events, e => e.Kind == PointUpdateKind.Finished && e.Index == 2); // третья точка посчитана
+        Assert.Contains(events, e => e.Kind == PointUpdateKind.Finished && e.Key == 2); // третья точка посчитана
     }
 
     [Fact]
@@ -136,7 +137,7 @@ public class RecalcTests
         time.AdvanceBy(TimeSpan.FromSeconds(2).Ticks);
 
         var step = Assert.IsType<RecalcStepException>(error);
-        Assert.Equal(1, step.Index);
+        Assert.Equal(1, step.Key);
         Assert.StartsWith("Точка №2: Шаг скрипта дольше 2 с", step.Message);
     }
 
@@ -158,12 +159,12 @@ public class RecalcTests
     }
 
     [Fact]
-    public void Пересоздать_заданное_число_точек_в_диапазонах_с_интервалом()
+    public void Добавить_заданное_число_точек_в_диапазонах_с_задержкой()
     {
         var time = new TestScheduler();
         var added = new List<(long Ms, PlotPoint Point)>();
         var completed = false;
-        using var _ = new RecalcService(time).Recreate(4, new AxisRange(10, 20), new AxisRange(-5, 5), Interval, seed: 1)
+        using var _ = new RecalcService(time).Add(4, new AxisRange(10, 20), new AxisRange(-5, 5), Interval, () => PointsSnapshot.Empty, seed: 1)
             .Subscribe(u => added.Add((time.Clock / TimeSpan.TicksPerMillisecond, u.Point)), () => completed = true);
 
         time.AdvanceBy(TimeSpan.FromSeconds(5).Ticks);
@@ -180,8 +181,13 @@ public class RecalcTests
 
     // --- Модель представления ---
 
+    /// <summary>Модель главного экрана на виртуальном времени с журналом в памяти.</summary>
     private static (MainViewModel Vm, TestScheduler Time) Model() => Model(new MemoryAppLog());
 
+    /// <summary>
+    /// Модель главного экрана: пересчёт и кадры графика идут по виртуальным часам <c>Time</c>,
+    /// расчёт панели и возврат в UI-поток — сразу. Журнал — переданный, чтобы проверять записи.
+    /// </summary>
     private static (MainViewModel Vm, TestScheduler Time) Model(MemoryAppLog log)
     {
         var time = new TestScheduler();
@@ -227,7 +233,7 @@ public class RecalcTests
 
         Assert.Equal(new PlotPoint(2.5, 2, 40), vm.Chart.Points[0]);
         Assert.Empty(vm.Chart.HiddenPoints);
-        Assert.False(((ICommand)vm.RecalculateCommand).CanExecute(null));
+        Assert.Equal("Стоп", vm.RecalcSlot.ButtonText); // пока идёт — кнопка «Пересчитать» стала его «Стоп»
         Assert.True(((ICommand)vm.StopCommand).CanExecute(null));
 
         await vm.StopCommand.Execute();
@@ -245,7 +251,7 @@ public class RecalcTests
         // Execute() — холодный поток: ToTask подписывается, команда запускается, а ждём её позже.
         var run = vm.RecalculateCommand.Execute().ToTask();   // компиляция идёт в фоне
         Assert.True(vm.IsRunning);
-        Assert.False(((ICommand)vm.RecalculateCommand).CanExecute(null)); // второй раз нажать нельзя
+        Assert.Equal("Стоп", vm.RecalcSlot.ButtonText); // второй запуск невозможен: кнопка — «Стоп»
         await vm.StopCommand.Execute();
         await run;
         time.AdvanceBy(TimeSpan.FromSeconds(10).Ticks);
@@ -270,37 +276,43 @@ public class RecalcTests
     }
 
     [Fact]
-    public async Task Пересоздать_точки_появляются_по_одной_оси_по_введённым_диапазонам()
+    public async Task Добавить_точки_появляются_по_одной_в_диапазонах()
     {
         var (vm, time) = Model();
         vm.Chart.Points = Golden;
-        vm.RecreateXFrom = "10"; vm.RecreateXTo = "20";
-        vm.RecreateYFrom = "-5"; vm.RecreateYTo = "5,5";
-        vm.RecreateCount = "3";
+        vm.AddXFrom = "10"; vm.AddXTo = "20";
+        vm.AddYFrom = "-5"; vm.AddYTo = "5,5";
+        vm.AddCount = "3";
+        vm.AddSlot.DelayMs = "500";
 
-        await vm.RecreateCommand.Execute();
+        await vm.AddCommand.Execute();
         time.AdvanceBy(CrossPlotModel.Frame.Ticks); // первая точка — сразу, на графике — с ближайшим кадром
-        Assert.Single(vm.Chart.Points);
-        Assert.Equal(new AxisRange(10, 20), vm.Chart.XRange);
-        Assert.Equal(new AxisRange(-5, 5.5), vm.Chart.YRange);
+        Assert.Equal(4, vm.Chart.Points.Count);
+        Assert.Equal("Стоп", vm.AddSlot.ButtonText);
 
-        time.AdvanceBy(TimeSpan.FromMilliseconds(1000).Ticks);
-        Assert.Equal(3, vm.Chart.Points.Count);
+        time.AdvanceBy((TimeSpan.FromMilliseconds(1000) + CrossPlotModel.Frame).Ticks); // последняя точка — в 1000 мс, на графике — с кадром
+        Assert.Equal(6, vm.Chart.Points.Count);
+        Assert.All(vm.Chart.Points.Skip(3), p =>
+        {
+            Assert.InRange(p.X, 10, 20);
+            Assert.InRange(p.Y, -5, 5.5);
+        });
+        Assert.Equal([0L, 1, 2, 3, 4, 5], vm.Chart.PointKeys);
         Assert.False(vm.IsRunning);
-        Assert.StartsWith("Пересоздание: готово", vm.Status);
+        Assert.StartsWith("Добавление: готово", vm.Status);
     }
 
     [Theory]
-    [InlineData("0", "3", "Число точек — от 1 до 30000")]
-    [InlineData("30001", "3", "Число точек — от 1 до 30000")]
-    [InlineData("10", "x", "Интервал — целое число миллисекунд")]
-    public async Task Неверный_ввод_для_Пересоздать_понятное_сообщение(string count, string interval, string expected)
+    [InlineData("0", "3", "Сколько добавить: число от 1 до 30000")]
+    [InlineData("30001", "3", "Сколько добавить: число от 1 до 30000")]
+    [InlineData("10", "x", "Добавить: задержка — целое число миллисекунд")]
+    public async Task Неверный_ввод_для_Добавить_понятное_сообщение(string count, string delay, string expected)
     {
         var (vm, _) = Model();
-        vm.RecreateCount = count;
-        vm.IntervalMs = interval;
+        vm.AddCount = count;
+        vm.AddSlot.DelayMs = delay;
 
-        await vm.RecreateCommand.Execute();
+        await vm.AddCommand.Execute();
 
         Assert.StartsWith(expected, vm.Status);
         Assert.False(vm.IsRunning);
@@ -310,28 +322,112 @@ public class RecalcTests
     public async Task Диапазон_от_больше_до_не_принимается()
     {
         var (vm, _) = Model();
-        vm.RecreateXFrom = "50"; vm.RecreateXTo = "10";
+        vm.AddXFrom = "50"; vm.AddXTo = "10";
 
-        await vm.RecreateCommand.Execute();
+        await vm.AddCommand.Execute();
 
         Assert.Equal("Диапазон X: «от» должно быть меньше «до»", vm.Status);
     }
 
     [Fact]
-    public async Task Пересоздать_во_время_пересоздания_останавливает_прежнее()
+    public async Task Три_работы_идут_одновременно_каждая_со_своей_задержкой()
     {
         var (vm, time) = Model();
-        vm.RecreateCount = "100";
-        await vm.RecreateCommand.Execute();
-        time.AdvanceBy(TimeSpan.FromMilliseconds(1000).Ticks); // 3 точки
+        vm.Chart.Points = Golden;
+        await vm.RecalculateCommand.Execute();
+        await AdvanceUntil(time, () => vm.Chart.Points[0].X == 2.5);
+
+        vm.AddCount = "2"; vm.AddSlot.DelayMs = "300";
+        vm.RemoveCount = "2"; vm.RemoveSlot.DelayMs = "1000";
+
+        await vm.AddCommand.Execute();
+        await vm.RemoveCommand.Execute();
+        Assert.True(vm.RecalcSlot.IsRunning);
+        Assert.True(vm.AddSlot.IsRunning);
+        Assert.True(vm.RemoveSlot.IsRunning);
+
+        time.AdvanceBy(TimeSpan.FromMilliseconds(2000).Ticks);
+
+        Assert.Equal(3, vm.Chart.Points.Count);          // 3 + 2 − 2
+        Assert.Equal(3, vm.Chart.PointKeys.Distinct().Count());
+        Assert.True(vm.RecalcSlot.IsRunning); // add/remove закончились, пересчёт не остановился
+        await vm.StopCommand.Execute();
+        Assert.False(vm.IsRunning);
+    }
+
+    [Fact]
+    public async Task Добавленная_во_время_пересчёта_точка_попадает_в_следующий_круг()
+    {
+        var (vm, time) = Model();
+        vm.Chart.Points = Golden;
+        await vm.RecalculateCommand.Execute();
+        await AdvanceUntil(time, () => vm.Chart.Points[0].X == 2.5);
+
+        vm.AddCount = "1";
+        vm.AddSlot.DelayMs = "300";
+        await vm.AddCommand.Execute();
+        await AdvanceUntil(time, () => vm.Chart.Points.Count == 4);
+        var added = vm.Chart.Points[3];
+
+        await AdvanceUntil(time, () => vm.Chart.Points[3].X == added.X + 1);
+        Assert.Equal(3, vm.Chart.PointKeys[3]);
 
         await vm.StopCommand.Execute();
-        vm.RecreateCount = "2";
-        Assert.True(((ICommand)vm.RecreateCommand).CanExecute(null));
-        await vm.RecreateCommand.Execute();
-        time.AdvanceBy(TimeSpan.FromSeconds(60).Ticks);
+    }
 
-        Assert.Equal(2, vm.Chart.Points.Count); // от первой работы ничего не добавилось
+    [Fact]
+    public async Task Добавить_останавливается_на_пределе_30000_без_лишней_точки()
+    {
+        var (vm, time) = Model();
+        vm.Chart.Points = Enumerable.Range(0, CrossPlotModel.MaxPoints).Select(i => new PlotPoint(i, i, 50)).ToArray();
+        vm.AddCount = "1";
+        await vm.AddCommand.Execute();
+        await AdvanceUntil(time, () => !vm.AddSlot.IsRunning);
+
+        Assert.Equal(CrossPlotModel.MaxPoints, vm.Chart.Points.Count);
+        Assert.StartsWith($"Добавление: достигнут предел {CrossPlotModel.MaxPoints} точек — добавление остановлено (задержка 300 мс)", vm.Status);
+    }
+
+    [Fact]
+    public async Task Стоп_одной_работы_не_трогает_другую()
+    {
+        var log = new MemoryAppLog();
+        var (vm, time) = Model(log);
+        vm.Chart.Points = Golden;
+        await vm.RecalculateCommand.Execute();
+        await AdvanceUntil(time, () => vm.Chart.Points[0].X == 2.5);
+        vm.AddCount = "100"; vm.AddSlot.DelayMs = "500";
+        vm.RemoveCount = "100"; vm.RemoveSlot.DelayMs = "500";
+        await vm.AddCommand.Execute();
+        await vm.RemoveCommand.Execute();
+        time.AdvanceBy(TimeSpan.FromMilliseconds(600).Ticks);
+
+        await vm.RecalculateCommand.Execute(); // останавливаем только пересчёт
+
+        Assert.False(vm.RecalcSlot.IsRunning);
+        Assert.True(vm.AddSlot.IsRunning);
+        Assert.True(vm.RemoveSlot.IsRunning);
+        Assert.True(vm.IsRunning);
+        Assert.Contains(log.Lines, l => l.Contains("Пересчитать: остановлено (задержка 500 мс)"));
+        await vm.StopCommand.Execute(); // «Стоп всё»
+        Assert.False(vm.IsRunning);
+        Assert.Contains(log.Lines, l => l.Contains("Добавить: остановлено (задержка 500 мс)"));
+        Assert.Contains(log.Lines, l => l.Contains("Удалить: остановлено (задержка 500 мс)"));
+    }
+
+    [Fact]
+    public async Task Удалить_на_пустом_наборе_останавливается_с_сообщением()
+    {
+        var (vm, time) = Model();
+        vm.Chart.Points = [new PlotPoint(1, 1, 1)];
+        vm.RemoveCount = "5"; vm.RemoveSlot.DelayMs = "100";
+
+        await vm.RemoveCommand.Execute();
+        time.AdvanceBy(TimeSpan.FromMilliseconds(500).Ticks);
+
+        Assert.Empty(vm.Chart.Points);
+        Assert.False(vm.RemoveSlot.IsRunning);
+        Assert.StartsWith("Удаление: точек не осталось", vm.Status);
     }
 
     // --- Работа как источник асинхронного входа графика (T20) ---
@@ -341,11 +437,13 @@ public class RecalcTests
     {
         var p = new PlotPoint(1, 2, 3);
 
-        Assert.Equal([new PointChange.Hide(4)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Started, 4, p)));
-        Assert.Equal([new PointChange.Update(4, p), new PointChange.Show(4)],
+        Assert.Equal([new PointChange.HideKey(4)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Started, 4, p)));
+        Assert.Equal([new PointChange.UpdateKey(4, p), new PointChange.ShowKey(4)],
             MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Finished, 4, p)));
-        Assert.Equal([new PointChange.Show(4)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Failed, 4, p, "ошибка")));
-        Assert.Equal([new PointChange.Add(p)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Added, 0, p)));
+        Assert.Equal([new PointChange.ShowKey(4)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Failed, 4, p, "ошибка")));
+        Assert.Equal([new PointChange.Add(p)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Added, -1, p)));
+        Assert.Equal([new PointChange.RemoveKey(4)], MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Removed, 4, p)));
+        Assert.Empty(MainViewModel.ToChanges(new PointUpdate(PointUpdateKind.Stopped, -1, p, "конец")));
     }
 
     [Fact]
@@ -362,23 +460,41 @@ public class RecalcTests
         Assert.Contains(log.Lines, l => l.StartsWith("[ошибка] Изменение точек отклонено: нет точки с номером 99"));
     }
 
+    [Fact]
+    public void Удалённый_ключ_пишется_в_журнал_как_ожидаемая_гонка()
+    {
+        var log = new MemoryAppLog();
+        var (vm, time) = Model(log);
+        vm.Chart.Points = Golden;
+        var source = new Subject<PointChange>();
+        vm.Chart.Connect(source);
+        source.OnNext(new PointChange.RemoveKey(0));
+        source.OnNext(new PointChange.UpdateKey(0, new PlotPoint(101, 101, 50)));
+        time.AdvanceBy(CrossPlotModel.Frame.Ticks);
+
+        Assert.Equal(Golden.Skip(1), vm.Chart.Points);
+        Assert.Contains(log.Lines, l => l.StartsWith("[инфо] Изменение пропущено: нет точки с ключом 0"));
+    }
+
     /// <summary>Диалог-заглушка: «пользователь открыл» файл с двумя точками.</summary>
     private sealed class TwoPointsFile : IFileDialogService
     {
+        /// <summary>Отдаёт файл с точками (7; 7; 7) и (8; 8; 8).</summary>
         public Task<Stream?> OpenCsvAsync() => Task.FromResult<Stream?>(new MemoryStream("7;7;7\n8;8;8\n"u8.ToArray()));
 
+        /// <summary>Сохранение в этих тестах не нужно: как будто диалог закрыли.</summary>
         public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
     }
 
     [Fact]
-    public async Task Загрузка_файла_посреди_пересоздания_останавливает_его_старые_точки_не_добавляются()
+    public async Task Загрузка_файла_посреди_добавления_останавливает_его_старые_точки_не_добавляются()
     {
         var time = new TestScheduler();
         var vm = new MainViewModel(new TwoPointsFile(), null,
             new PolygonPointsService(ImmediateScheduler.Instance, ImmediateScheduler.Instance),
             ImmediateScheduler.Instance, new RecalcService(time), frameScheduler: time);
-        vm.RecreateCount = "100";
-        await vm.RecreateCommand.Execute();
+        vm.AddCount = "100";
+        await vm.AddCommand.Execute();
         time.AdvanceBy(TimeSpan.FromMilliseconds(1100).Ticks);
         Assert.True(vm.IsRunning);
 

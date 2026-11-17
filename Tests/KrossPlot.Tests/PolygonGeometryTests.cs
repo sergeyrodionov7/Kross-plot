@@ -13,6 +13,7 @@ public class PolygonGeometryTests
 
     private static readonly PlotPolygon A = new("A", Square, Colors.Orange);
 
+    /// <summary>Короткая запись вершины.</summary>
     private static Vertex V(double x, double y) => new(x, y);
 
     [Fact]

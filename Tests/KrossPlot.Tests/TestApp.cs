@@ -11,6 +11,7 @@ namespace KrossPlot.Tests;
 /// </summary>
 public static class TestApp
 {
+    /// <summary>Настройка Avalonia для тестов: приложение то же, отрисовка Skia, вместо экрана — безоконная платформа.</summary>
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UseSkia()

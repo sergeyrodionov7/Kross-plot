@@ -56,7 +56,7 @@ public partial class CrossPlot
         LogicalChildren.Add(_draftBar);
     }
 
-    /// <inheritdoc/>
+    /// <summary>Измеряет дочерние элементы (поле ввода подписи и панель полигона). Сам график своего размера не просит.</summary>
     protected override Size MeasureOverride(Size availableSize)
     {
         _editor.Measure(Size.Infinity);
@@ -131,6 +131,7 @@ public partial class CrossPlot
     /// <summary>Открыто ли сейчас поле ввода подписи.</summary>
     internal bool IsEditingAxis => _editing is not null;
 
+    /// <summary>Какая подпись (крайнее деление или название оси) под точкой экрана; null — никакой.</summary>
     private EditableLabel? LabelAt(Point p)
     {
         foreach (var label in _editableLabels)
@@ -151,6 +152,7 @@ public partial class CrossPlot
         return true;
     }
 
+    /// <summary>Открывает поле ввода на месте подписи: подставляет её текущее значение, выделяет его и ставит фокус.</summary>
     private void BeginEdit(EditableLabel label)
     {
         _editing = label;
@@ -168,6 +170,10 @@ public partial class CrossPlot
         _editor.SelectAll();
     }
 
+    /// <summary>
+    /// Клавиши в поле ввода: Esc — закрыть без изменений, Enter — применить.
+    /// Если значение не подошло, поле остаётся открытым, обводится красным, а подсказка объясняет ошибку.
+    /// </summary>
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
     {
         if (_editing is not { } label)
@@ -198,6 +204,7 @@ public partial class CrossPlot
         }
     }
 
+    /// <summary>Закрывает поле ввода, ничего не меняя. Вызывается и после успешного Enter — значение к тому времени уже применено.</summary>
     private void CancelEdit()
     {
         if (_editing is null)

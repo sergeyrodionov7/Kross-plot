@@ -18,6 +18,7 @@ public class PolygonDrawingTests
     // Оси по данным 0…10 по обеим осям — удобно ставить вершины в «круглых» местах.
     private static readonly PlotPoint[] Points = [new(0, 0, 0), new(10, 10, 100), new(2, 2, 40), new(4, 2, 55)];
 
+    /// <summary>Окно 800×600 с графиком в режиме рисования полигона (цвет — бирюзовый), уже нарисованное.</summary>
     private static (Window Window, CrossPlot Plot) Show()
     {
         var plot = new CrossPlot { Points = Points, Mode = CrossPlotMode.Polygon, PolygonColor = Colors.Teal };
@@ -27,6 +28,7 @@ public class PolygonDrawingTests
         return (window, plot);
     }
 
+    /// <summary>Щелчок мышью в точке данных (<paramref name="x"/>; <paramref name="y"/>); по умолчанию левой кнопкой.</summary>
     private static void Click(Window window, CrossPlot plot, double x, double y, MouseButton button = MouseButton.Left)
     {
         var p = plot.DataToScreen(x, y);
@@ -35,12 +37,14 @@ public class PolygonDrawingTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Нажимает и отпускает клавишу на окне.</summary>
     private static void Key(Window window, PhysicalKey key)
     {
         window.KeyPressQwerty(key, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Рисует квадрат 0…4 × 0…4 щелчками и замыкает его клавишей Enter — получается полигон A.</summary>
     private static void DrawSquareA(Window window, CrossPlot plot)
     {
         Click(window, plot, 0, 0);
@@ -185,8 +189,10 @@ public class PolygonDrawingTests
     /// <summary>Диалог-заглушка: «пользователь открыл» файл с двумя точками.</summary>
     private sealed class OneFileDialogs : Services.IFileDialogService
     {
+        /// <summary>Отдаёт файл с точками (1; 2; 3) и (4; 5; 6).</summary>
         public Task<Stream?> OpenCsvAsync() => Task.FromResult<Stream?>(new MemoryStream("1;2;3\n4;5;6\n"u8.ToArray()));
 
+        /// <summary>Сохранение в этих тестах не нужно: как будто диалог закрыли.</summary>
         public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
     }
 

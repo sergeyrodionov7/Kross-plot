@@ -146,6 +146,7 @@ public partial class CrossPlot
         }
     }
 
+    /// <summary>Щелчок в режиме полигона: ставит вершину в точку щелчка. true — щелчок обработан здесь (даже если вершину не приняли).</summary>
     private bool TryAddVertex(Point p)
     {
         if (Mode != CrossPlotMode.Polygon || _map is not { } map || !map.Plot.Contains(p))
@@ -178,6 +179,7 @@ public partial class CrossPlot
         return Polygons.LastOrDefault(polygon => PolygonGeometry.Contains(polygon.Vertices, x, y));
     }
 
+    /// <summary>Клавиши, пока рисуется полигон: Enter — замкнуть, Esc — отменить, Backspace — убрать последнюю вершину. true — клавиша обработана.</summary>
     private bool HandlePolygonKey(Key key)
     {
         if (_draft.Count == 0)
@@ -199,6 +201,7 @@ public partial class CrossPlot
         }
     }
 
+    /// <summary>Запоминает положение мыши, чтобы протянуть пунктир от последней вершины. Всегда возвращает false: курсор настраивается дальше как обычно.</summary>
     private bool TrackDraftHover(Point p)
     {
         if (_draft.Count == 0)
@@ -208,6 +211,7 @@ public partial class CrossPlot
         return false; // курсор и прочее обрабатываются как обычно
     }
 
+    /// <summary>Показывает у курсора, почему вершину или полигон не приняли, и запоминает причину для тестов.</summary>
     private void ShowPolygonMessage(string message)
     {
         LastPolygonMessage = message;
@@ -220,12 +224,14 @@ public partial class CrossPlot
         _polygonPopup.ShowAt(this, showAtPointer: true);
     }
 
+    /// <summary>Закрывает окошко полигона (сообщение или «Удалить полигон»), если оно открыто.</summary>
     private void ClosePolygonPopup()
     {
         _polygonPopup?.Hide();
         _polygonPopup = null;
     }
 
+    /// <summary>Показывает панель «Замкнуть / Отменить», пока есть недорисованный полигон, и перерисовывает график.</summary>
     private void UpdateDraftBar()
     {
         _draftBar.IsVisible = _draft.Count > 0;
@@ -235,11 +241,13 @@ public partial class CrossPlot
         Redraw();
     }
 
+    /// <summary>Вышли из режима полигона — недорисованный полигон отменяется.</summary>
     private void OnModeChangedForPolygons()
     {
         if (Mode != CrossPlotMode.Polygon)
             CancelPolygon();
     }
 
+    /// <summary>Пересчитывает вершину полигона из координат данных в пиксели экрана.</summary>
     private static Point ToScreen(AxisMap map, Vertex v) => new(map.ToScreenX(v.X), map.ToScreenY(v.Y));
 }

@@ -52,6 +52,7 @@ public partial class CrossPlot
     internal Point DataToScreen(double x, double y) =>
         _map is { } map ? new Point(map.ToScreenX(x), map.ToScreenY(y)) : default;
 
+    /// <summary>Нажатие в режиме зума внутри области графика: начинаем рисовать прямоугольник и захватываем мышь.</summary>
     private bool TryBeginZoom(Point p, PointerPressedEventArgs e)
     {
         if (Mode != CrossPlotMode.Zoom || _map is not { } map || !map.Plot.Contains(p))
@@ -63,6 +64,7 @@ public partial class CrossPlot
         return true;
     }
 
+    /// <summary>Мышь двигается во время зума: тянем угол прямоугольника, не выпуская его за область графика.</summary>
     private bool ContinueZoom(Point p)
     {
         if (_zoomStart is null || _map is not { } map)
@@ -73,6 +75,10 @@ public partial class CrossPlot
         return true;
     }
 
+    /// <summary>
+    /// Кнопку отпустили: прямоугольник становится диапазонами осей X и Y.
+    /// Слишком маленький (меньше 5 px) считается случайным щелчком и не применяется.
+    /// </summary>
     private bool EndZoom(PointerReleasedEventArgs e)
     {
         if (_zoomStart is not { } start || _map is not { } map)
@@ -90,6 +96,7 @@ public partial class CrossPlot
         return true;
     }
 
+    /// <summary>Отменяет начатое выделение зума (Esc, смена режима, потеря мыши).</summary>
     private void CancelZoom()
     {
         if (_zoomStart is null)
@@ -98,7 +105,7 @@ public partial class CrossPlot
         Redraw();
     }
 
-    /// <inheritdoc/>
+    /// <summary>Клавиши на графике: Esc отменяет протяжку зума, остальное — клавиши рисования полигона.</summary>
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -113,7 +120,7 @@ public partial class CrossPlot
         }
     }
 
-    /// <inheritdoc/>
+    /// <summary>Следит за сменой режима мыши: при уходе из режима недоделанное (зум, черновик полигона) отменяется.</summary>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

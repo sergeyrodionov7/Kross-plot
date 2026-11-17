@@ -16,9 +16,12 @@ namespace KrossPlot.Services;
 /// </summary>
 public static class LoadRun
 {
+    /// <summary>Ключ командной строки, включающий замер.</summary>
     public const string Switch = "--нагрузка";
 
+    /// <summary>Сколько точек на графике во время замера.</summary>
     public const int PointCount = 30_000;
+    /// <summary>Сколько изменений точек в секунду подаёт источник.</summary>
     public const int ChangesPerSecond = 1000;
 
     private static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(2);

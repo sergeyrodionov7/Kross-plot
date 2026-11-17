@@ -15,6 +15,7 @@ public class ZoomTests
     // Оси по данным: X 0…10 (шаг 2), Y 0…10.
     private static readonly PlotPoint[] Points = [new(0, 0, 0), new(10, 10, 100), new(5, 5, 50)];
 
+    /// <summary>Окно 800×600 с графиком в заданном режиме мыши, уже нарисованное.</summary>
     private static (Window Window, CrossPlot Plot) Show(CrossPlotMode mode)
     {
         var plot = new CrossPlot { Points = Points, Mode = mode };
@@ -24,6 +25,7 @@ public class ZoomTests
         return (window, plot);
     }
 
+    /// <summary>Протягивает мышь с зажатой левой кнопкой от <paramref name="from"/> до <paramref name="to"/>; release = false — кнопку не отпускать.</summary>
     private static void Drag(Window window, Point from, Point to, bool release = true)
     {
         window.MouseDown(from, MouseButton.Left);

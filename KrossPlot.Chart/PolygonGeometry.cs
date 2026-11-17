@@ -150,6 +150,7 @@ public static class PolygonGeometry
         return SegmentRelation.Apart;
     }
 
+    /// <summary>Проверяет новое ребро против рёбер готовых полигонов: null — не задевает, иначе причина («пересекает» или «касается»).</summary>
     private static string? EdgeAgainstOthers(Vertex from, Vertex to, IReadOnlyList<PlotPolygon> others)
     {
         foreach (var other in others)
@@ -187,6 +188,7 @@ public static class PolygonGeometry
         return false;
     }
 
+    /// <summary>Лежит ли точка на границе полигона (на одном из рёбер, с допуском).</summary>
     private static bool OnBoundary(IReadOnlyList<Vertex> polygon, Vertex p)
     {
         for (var i = 0; i < polygon.Count; i++)
@@ -230,8 +232,10 @@ public static class PolygonGeometry
         p.X >= Math.Min(a.X, b.X) - eps && p.X <= Math.Max(a.X, b.X) + eps &&
         p.Y >= Math.Min(a.Y, b.Y) - eps && p.Y <= Math.Max(a.Y, b.Y) + eps;
 
+    /// <summary>Совпадают ли две вершины с учётом допуска по их масштабу.</summary>
     private static bool Same(Vertex a, Vertex b) => Same(a, b, Epsilon(a, b));
 
+    /// <summary>Совпадают ли две вершины с заданным допуском.</summary>
     private static bool Same(Vertex a, Vertex b, double eps) => Math.Abs(a.X - b.X) <= eps && Math.Abs(a.Y - b.Y) <= eps;
 
     /// <summary>
@@ -246,6 +250,7 @@ public static class PolygonGeometry
         return scale * 1e-9;
     }
 
+    /// <summary>Допуск сравнения для списка вершин — то же, что для отдельных вершин.</summary>
     private static double Epsilon(IReadOnlyList<Vertex> vertices)
     {
         var scale = 1.0;

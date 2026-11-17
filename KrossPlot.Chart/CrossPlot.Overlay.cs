@@ -33,6 +33,7 @@ public partial class CrossPlot
     /// <summary>Перерисовать график вместе со слоем поверх точек.</summary>
     private void Redraw() => InvalidateVisual();
 
+    /// <summary>Собирает снимок слоя поверх точек: полигоны, черновик и рамку зума, уже пересчитанные в пиксели экрана.</summary>
     private OverlayScene BuildOverlay(AxisMap map)
     {
         SKPoint ToSk(Vertex v) => new((float)map.ToScreenX(v.X), (float)map.ToScreenY(v.Y));
@@ -51,18 +52,23 @@ public partial class CrossPlot
             new SKColor(c.R, c.G, c.B), zoom, (float)FontSize + 2);
     }
 
+    /// <summary>Операция Skia, которая рисует слой поверх точек. Выполняется в потоке отрисовки по готовому снимку.</summary>
     private sealed class OverlayDrawOperation(Rect bounds, OverlayScene scene) : ICustomDrawOperation
     {
         private static readonly SKColor ZoomColor = new(0x1F, 0x5F, 0xA8);
 
         public Rect Bounds => bounds;
 
+        /// <summary>Слой мышь не ловит: щелчки достаются самому графику.</summary>
         public bool HitTest(Point p) => false;
 
+        /// <summary>Каждый кадр рисуем заново: два снимка слоя считаем разными.</summary>
         public bool Equals(ICustomDrawOperation? other) => false;
 
+        /// <summary>Освобождать нечего: кисти и шрифты создаются и удаляются внутри Render.</summary>
         public void Dispose() { }
 
+        /// <summary>Рисует слой: полигоны с заливкой и именами, недорисованный полигон и пунктирную рамку зума. Всё обрезается по области графика.</summary>
         public void Render(ImmediateDrawingContext context)
         {
             var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();

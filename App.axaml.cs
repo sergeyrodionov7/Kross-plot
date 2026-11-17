@@ -9,11 +9,16 @@ namespace KrossPlot;
 
 public partial class App : Application
 {
+    /// <summary>Загружает разметку приложения из App.axaml (стили, ресурсы).</summary>
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
     }
 
+    /// <summary>
+    /// Avalonia готова: создаём главное окно, журнал и модель представления, связываем их.
+    /// Ключи запуска: «--нагрузка» — замер кадров в секунду, путь к CSV — сразу открыть файл.
+    /// </summary>
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

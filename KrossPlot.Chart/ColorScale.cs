@@ -73,6 +73,7 @@ public sealed class ColorScale
         return Color.FromRgb(Mix(left.Color.R, right.Color.R, t), Mix(left.Color.G, right.Color.G, t), Mix(left.Color.B, right.Color.B, t));
     }
 
+    /// <summary>Смешивает одну составляющую цвета (R, G или B): t = 0 — цвет «от», t = 1 — цвет «до», между ними — пропорционально.</summary>
     private static byte Mix(byte from, byte to, double t) => (byte)Math.Round(from + (to - from) * t);
 
     /// <summary>Можно ли добавить ещё одну опору (их не больше 10).</summary>

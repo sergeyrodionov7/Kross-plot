@@ -5,12 +5,12 @@ using RxVoid = ReactiveUI.Primitives.RxVoid;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Avalonia.Media;
-using KrossPlot.Chart;
-using KrossPlot.Services;
+using CrossPlot.Chart;
+using CrossPlot.Services;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 
-namespace KrossPlot.ViewModels;
+namespace CrossPlot.ViewModels;
 
 /// <summary>
 /// Главный экран. Модель намеренно тонкая: только вызывает сервисы и показывает их результат.
@@ -21,8 +21,13 @@ public partial class MainViewModel : ViewModelBase
     private readonly IFileDialogService _dialogs;
     private readonly IAppLog _log;
 
+    /// <summary>Конструктор для визуального редактора XAML: без диалогов, всё остальное по умолчанию.</summary>
     public MainViewModel() : this(new NullFileDialogService()) { }
 
+    /// <summary>
+    /// Создаёт модель главного экрана: модель графика, команды и подписки.
+    /// Все зависимости, кроме диалогов, можно не задавать — тогда берутся обычные; в тестах подставляют свои.
+    /// </summary>
     /// <param name="dialogs">Диалоги открытия и сохранения файлов.</param>
     /// <param name="clipboard">Буфер обмена для «Копировать»; не задан — копирование в память (для редактора и тестов).</param>
     /// <param name="pointsService">Rx-сервис списка точек в полигонах; не задан — обычный.</param>
@@ -44,7 +49,22 @@ public partial class MainViewModel : ViewModelBase
         _recalc = recalcService ?? new RecalcService();
         Chart = new CrossPlotModel(pointsService, _ui, frameScheduler);
         // Отклонённые графиком изменения точек — в журнал (DoD «Наблюдаемость»).
-        Chart.Rejected.Subscribe(r => _log.Error($"Изменение точек отклонено: {r.Reason}"));
+        // Ключа нет и предел точек — ожидаемые гонки трёх работ (разбор гонок, ТЗ v3), это не ошибка.
+        Chart.Rejected.Subscribe(r =>
+        {
+            switch (r.Kind)
+            {
+                case PointChangeRejectedKind.KeyMissing:
+                    _log.Info($"Изменение пропущено: {r.Reason} (точку удалили во время пересчёта)");
+                    break;
+                case PointChangeRejectedKind.Limit:
+                    _log.Info($"Точка не добавлена: {r.Reason}");
+                    break;
+                default:
+                    _log.Error($"Изменение точек отклонено: {r.Reason}");
+                    break;
+            }
+        });
 
         // Производные свойства: при изменении исходного сообщаем и о зависимом.
         Chart.WhenAnyValue(x => x.Mode).Subscribe(_ =>
@@ -78,6 +98,7 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public CrossPlotModel Chart { get; }
 
+    /// <summary>Строка состояния внизу окна: что сделано или что пошло не так.</summary>
     [Reactive]
     public partial string Status { get; set; } = "Откройте CSV-файл X;Y;C";
 
@@ -98,16 +119,19 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Цвета, из которых выбирают цвет полигона.</summary>
     public IReadOnlyList<Color> PolygonColors => ChartPalette.Colors;
 
+    /// <summary>Выбрать цвет следующего полигона.</summary>
     public ReactiveCommand<Color, RxVoid> SetPolygonColorCommand { get; }
 
     /// <summary>Вернуть оси к подбору по данным: снова видны все точки.</summary>
     public ReactiveCommand<RxVoid, RxVoid> ResetZoomCommand { get; }
 
+    /// <summary>Открыть CSV-файл с точками через диалог.</summary>
     public ReactiveCommand<RxVoid, RxVoid> OpenCsvCommand { get; }
 
     /// <summary>Выгружает текущие точки (в том числе пересчитанные) в CSV. Недоступна, пока точек нет.</summary>
     public ReactiveCommand<RxVoid, RxVoid> ExportCsvCommand { get; }
 
+    /// <summary>Просит выбрать файл и загружает его. Закрыли диалог без выбора — ничего не меняется.</summary>
     private async Task OpenCsvAsync()
     {
         var stream = await _dialogs.OpenCsvAsync();
@@ -117,6 +141,7 @@ public partial class MainViewModel : ViewModelBase
             await LoadAsync(stream, "файл");
     }
 
+    /// <summary>Просит выбрать, куда сохранить, и выгружает текущие точки. Ошибка записи — сообщение в строке состояния и журнале.</summary>
     private async Task ExportCsvAsync()
     {
         var stream = await _dialogs.SaveCsvAsync();
@@ -145,13 +170,17 @@ public partial class MainViewModel : ViewModelBase
         await LoadAsync(stream, Path.GetFileName(path));
     }
 
+    /// <summary>
+    /// Читает точки из потока и показывает их: останавливает идущую работу, сбрасывает оси и полигоны.
+    /// Файл с ошибкой не загружается: на графике остаются прежние точки, причина — в строке состояния.
+    /// </summary>
     private async Task LoadAsync(Stream stream, string name)
     {
         try
         {
             var loaded = await CsvPointReader.ReadAsync(stream);
-            // Идущий пересчёт относится к старым точкам — останавливаем его до замены данных.
-            StopJob();
+            // Идущие работы относятся к старым точкам — останавливаем все три до замены данных (В-34).
+            StopAll();
             Chart.Points = loaded;
             // Новые данные — оси снова подбираются по ним, чтобы были видны все точки (US-3, сценарий 1).
             Chart.ResetAxes();

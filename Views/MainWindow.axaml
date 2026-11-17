@@ -1,15 +1,15 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:KrossPlot.ViewModels"
-        xmlns:chart="using:KrossPlot.Chart"
+        xmlns:vm="using:CrossPlot.ViewModels"
+        xmlns:chart="using:CrossPlot.Chart"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
         Width="1000" Height="700"
-        x:Class="KrossPlot.Views.MainWindow"
+        x:Class="CrossPlot.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="Kross-plot">
+        Title="Cross-plot">
 
     <Design.DataContext>
         <!-- Это DataContext только для предпросмотра в редакторе.
@@ -59,7 +59,7 @@
             </Button>
         </StackPanel>
 
-        <!-- Пересчёт точек скриптом и пересоздание случайными точками (US-5). -->
+        <!-- Три одновременные работы над точками (ТЗ v3, US-9): у каждой своя задержка и своя кнопка «старт/Стоп». -->
         <WrapPanel DockPanel.Dock="Top" Margin="12,0,12,4" ItemSpacing="8" LineSpacing="4">
             <WrapPanel.Styles>
                 <Style Selector="TextBlock">
@@ -69,8 +69,6 @@
                     <Setter Property="MinWidth" Value="56" />
                 </Style>
             </WrapPanel.Styles>
-            <TextBlock Text="Интервал, мс:" />
-            <TextBox Text="{Binding IntervalMs}" ToolTip.Tip="Пауза между соседними точками — общая для «Пересчитать» и «Пересоздать»" />
             <Button Content="Скрипт C#…" ToolTip.Tip="Функция пересчёта одной точки">
                 <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedLeft">
@@ -86,22 +84,33 @@
                     </Flyout>
                 </Button.Flyout>
             </Button>
-            <Button Content="Пересчитать" Command="{Binding RecalculateCommand}"
-                    ToolTip.Tip="Пересчитать точки скриптом по одной, по кругу; точка исчезает, пока считается" />
-            <Button Content="Стоп" Command="{Binding StopCommand}" />
+            <Button Content="{Binding RecalcSlot.ButtonText}" Command="{Binding RecalculateCommand}" MinWidth="110"
+                    ToolTip.Tip="Пересчитать точки скриптом по одной, по кругу; точка исчезает, пока считается. Пока идёт — кнопка «Стоп»" />
+            <TextBox Text="{Binding RecalcSlot.DelayMs}" ToolTip.Tip="Задержка «Пересчитать» между точками, мс" />
+            <TextBlock Text="мс" />
             <Border Width="1" Background="#C8C8C8" Margin="4,2" />
-            <TextBlock Text="X от" />
-            <TextBox Text="{Binding RecreateXFrom}" />
-            <TextBlock Text="до" />
-            <TextBox Text="{Binding RecreateXTo}" />
-            <TextBlock Text="Y от" />
-            <TextBox Text="{Binding RecreateYFrom}" />
-            <TextBlock Text="до" />
-            <TextBox Text="{Binding RecreateYTo}" />
-            <TextBlock Text="точек" />
-            <TextBox Text="{Binding RecreateCount}" />
-            <Button Content="Пересоздать" Command="{Binding RecreateCommand}"
-                    ToolTip.Tip="Заменить точки случайными в этих диапазонах (C — от 0 до 100); появляются по одной с интервалом" />
+            <Button Content="{Binding AddSlot.ButtonText}" Command="{Binding AddCommand}" MinWidth="90"
+                    ToolTip.Tip="Добавить случайные точки в диапазонах X и Y (C — от 0 до 100), по одной. Пока идёт — кнопка «Стоп»" />
+            <TextBox Text="{Binding AddCount}" ToolTip.Tip="Сколько точек добавить" />
+            <TextBlock Text="шт., X" />
+            <TextBox Text="{Binding AddXFrom}" />
+            <TextBlock Text="…" />
+            <TextBox Text="{Binding AddXTo}" />
+            <TextBlock Text="Y" />
+            <TextBox Text="{Binding AddYFrom}" />
+            <TextBlock Text="…" />
+            <TextBox Text="{Binding AddYTo}" />
+            <TextBox Text="{Binding AddSlot.DelayMs}" ToolTip.Tip="Задержка «Добавить» между точками, мс" />
+            <TextBlock Text="мс" />
+            <Border Width="1" Background="#C8C8C8" Margin="4,2" />
+            <Button Content="{Binding RemoveSlot.ButtonText}" Command="{Binding RemoveCommand}" MinWidth="90"
+                    ToolTip.Tip="Удалить случайные точки по одной. Пока идёт — кнопка «Стоп»" />
+            <TextBox Text="{Binding RemoveCount}" ToolTip.Tip="Сколько точек удалить" />
+            <TextBlock Text="шт." />
+            <TextBox Text="{Binding RemoveSlot.DelayMs}" ToolTip.Tip="Задержка «Удалить» между точками, мс" />
+            <TextBlock Text="мс" />
+            <Border Width="1" Background="#C8C8C8" Margin="4,2" />
+            <Button Content="Стоп всё" Command="{Binding StopCommand}" ToolTip.Tip="Остановить все три работы" />
         </WrapPanel>
 
         <!-- Строка состояния: что происходит сейчас и ошибки. -->

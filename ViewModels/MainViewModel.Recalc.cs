@@ -6,30 +6,26 @@ using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
-using KrossPlot.Chart;
-using KrossPlot.Services;
-using KrossPlot.Services.Scripting;
+using CrossPlot.Chart;
+using CrossPlot.Services;
+using CrossPlot.Services.Scripting;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 
-namespace KrossPlot.ViewModels;
+namespace CrossPlot.ViewModels;
 
 /// <summary>
-/// «Пересчитать», «Пересоздать» и «Стоп» (T13, T14, US-5).
-/// Таймер, порядок точек и отмену ведёт Rx-сервис <see cref="IRecalcService"/>. Его события становятся изменениями
-/// <see cref="PointChange"/> и идут в асинхронный вход графика <see cref="CrossPlotModel.Connect"/> (T20, US-7):
-/// точки меняет только библиотека, пачками раз в кадр. Сама модель слушает те же события лишь ради строки состояния и журнала.
-/// Одновременно идёт не больше одной работы: новая (или загрузка файла) останавливает прежнюю —
-/// подключение прежней закрывается, и её запоздалые изменения до точек уже не доходят.
+/// Три одновременные работы над точками (ТЗ v3, US-9; задачи T28–T30): «Пересчитать», «Добавить», «Удалить».
+/// Таймер, порядок и отмену ведёт Rx-сервис <see cref="IRecalcService"/>. Работы читают снимок точек
+/// (<see cref="CrossPlotModel.Snapshot"/>), а их события становятся изменениями <see cref="PointChange"/> по ключу и идут
+/// в асинхронный вход графика <see cref="CrossPlotModel.Connect"/> — у каждой работы своё подключение.
+/// Набор точек меняет только модель графика, пачками раз в кадр, поэтому работы не мешают друг другу.
+/// У каждой работы свой слот: задержка, кнопка «старт/Стоп», своя подписка. «Стоп всё» и загрузка файла останавливают все три.
 /// </summary>
 public partial class MainViewModel
 {
     private readonly IScheduler _ui;
     private readonly IRecalcService _recalc;
-    private readonly SerialDisposable _job = new();
-
-    /// <summary>Номер работы: события старой работы, пришедшие после её остановки, отбрасываются.</summary>
-    private int _jobGeneration;
 
     /// <summary>Текст скрипта пересчёта одной точки.</summary>
     [Reactive]
@@ -39,71 +35,98 @@ public partial class MainViewModel
     [Reactive]
     public partial string ScriptErrors { get; set; } = "";
 
-    /// <summary>Интервал между точками, мс — общий для «Пересчитать» и «Пересоздать».</summary>
-    [Reactive]
-    public partial string IntervalMs { get; set; } = "500";
+    /// <summary>Работа «Пересчитать»: скрипт по точкам, по кругу (имя кнопки прежнее, В-27).</summary>
+    public JobSlot RecalcSlot { get; } = new("Пересчитать", "500");
 
-    /// <summary>Диапазоны и число точек для «Пересоздать» — их вводит пользователь (В8, В18).</summary>
-    [Reactive]
-    public partial string RecreateXFrom { get; set; } = "0";
+    /// <summary>Работа «Добавить»: случайные точки в диапазонах (В-28).</summary>
+    public JobSlot AddSlot { get; } = new("Добавить", "300");
 
-    [Reactive]
-    public partial string RecreateXTo { get; set; } = "100";
+    /// <summary>Работа «Удалить»: случайные точки по одной (В-29).</summary>
+    public JobSlot RemoveSlot { get; } = new("Удалить", "1000");
 
+    /// <summary>Диапазон X для «Добавить»: от.</summary>
     [Reactive]
-    public partial string RecreateYFrom { get; set; } = "0";
+    public partial string AddXFrom { get; set; } = "0";
 
+    /// <summary>Диапазон X для «Добавить»: до.</summary>
     [Reactive]
-    public partial string RecreateYTo { get; set; } = "100";
+    public partial string AddXTo { get; set; } = "100";
 
+    /// <summary>Диапазон Y для «Добавить»: от.</summary>
     [Reactive]
-    public partial string RecreateCount { get; set; } = "1000";
+    public partial string AddYFrom { get; set; } = "0";
 
-    /// <summary>Идёт ли сейчас пересчёт или пересоздание.</summary>
+    /// <summary>Диапазон Y для «Добавить»: до.</summary>
     [Reactive]
-    public partial bool IsRunning { get; set; }
+    public partial string AddYTo { get; set; } = "100";
 
-    /// <summary>Пересчитать все точки скриптом, по одной, с интервалом; по кругу, пока не нажмут «Стоп».</summary>
+    /// <summary>Сколько точек добавить.</summary>
+    [Reactive]
+    public partial string AddCount { get; set; } = "100";
+
+    /// <summary>Сколько точек удалить.</summary>
+    [Reactive]
+    public partial string RemoveCount { get; set; } = "100";
+
+    /// <summary>Идёт ли хотя бы одна работа.</summary>
+    public bool IsRunning => RecalcSlot.IsRunning || AddSlot.IsRunning || RemoveSlot.IsRunning;
+
+    /// <summary>Кнопка «Пересчитать»: запустить пересчёт, а пока он идёт — остановить его.</summary>
     public ReactiveCommand<RxVoid, RxVoid> RecalculateCommand { get; private set; } = null!;
 
-    /// <summary>Заменить точки случайными в заданных диапазонах; появляются по одной с тем же интервалом.</summary>
-    public ReactiveCommand<RxVoid, RxVoid> RecreateCommand { get; private set; } = null!;
+    /// <summary>Кнопка «Добавить»: запустить добавление, а пока оно идёт — остановить его.</summary>
+    public ReactiveCommand<RxVoid, RxVoid> AddCommand { get; private set; } = null!;
 
-    /// <summary>Остановить пересчёт или пересоздание.</summary>
+    /// <summary>Кнопка «Удалить»: запустить удаление, а пока оно идёт — остановить его.</summary>
+    public ReactiveCommand<RxVoid, RxVoid> RemoveCommand { get; private set; } = null!;
+
+    /// <summary>«Стоп всё»: остановить все три работы.</summary>
     public ReactiveCommand<RxVoid, RxVoid> StopCommand { get; private set; } = null!;
 
     /// <summary>
-    /// Доступность кнопок — потоком: «Пересчитать» — когда ничего не идёт и есть точки,
-    /// «Пересоздать» — когда ничего не идёт, «Стоп» — когда идёт.
+    /// Доступность кнопок — потоком. Кнопка работы доступна, пока работа идёт (это её «Стоп»)
+    /// или пока её можно начать: «Пересчитать» и «Удалить» — когда есть точки, «Добавить» — всегда.
+    /// «Стоп всё» — когда идёт хоть одна работа.
     /// </summary>
     private void CreateRecalcCommands(IObservable<bool> hasPoints)
     {
-        var running = this.WhenAnyValue(x => x.IsRunning);
-        RecalculateCommand = ReactiveCommand.CreateFromTask(RecalculateAsync,
-            running.CombineLatest(hasPoints, (isRunning, any) => !isRunning && any));
-        RecreateCommand = ReactiveCommand.Create(Recreate, running.Select(isRunning => !isRunning));
-        StopCommand = ReactiveCommand.Create(Stop, running);
+        IObservable<bool> Running(JobSlot slot) => slot.WhenAnyValue(x => x.IsRunning);
+
+        RecalculateCommand = ReactiveCommand.CreateFromTask(() => RecalcSlot.IsRunning ? StopSlot(RecalcSlot) : RecalculateAsync(),
+            Running(RecalcSlot).CombineLatest(hasPoints, (running, any) => running || any));
+        AddCommand = ReactiveCommand.Create(() => { if (AddSlot.IsRunning) StopSlotNow(AddSlot); else StartAdd(); });
+        RemoveCommand = ReactiveCommand.Create(() => { if (RemoveSlot.IsRunning) StopSlotNow(RemoveSlot); else StartRemove(); },
+            Running(RemoveSlot).CombineLatest(hasPoints, (running, any) => running || any));
+
+        var anyRunning = Running(RecalcSlot).CombineLatest(Running(AddSlot), Running(RemoveSlot), (a, b, c) => a || b || c);
+        anyRunning.Subscribe(_ => this.RaisePropertyChanged(nameof(IsRunning)));
+        StopCommand = ReactiveCommand.Create(StopAllWithStatus, anyRunning);
     }
 
+    /// <summary>
+    /// «Пересчитать»: компилирует скрипт в фоне и запускает пересчёт точек по кругу.
+    /// Ошибка компиляции — пересчёт не начинается, ошибки показываются под скриптом.
+    /// </summary>
     private async Task RecalculateAsync()
     {
-        if (!TryParseInterval(out var interval))
+        var slot = RecalcSlot;
+        if (!TryParseDelay(slot, out var interval))
             return;
 
-        // Компиляция — уже часть работы: «Стоп» во время неё отменяет запуск, «Пересчитать» второй раз нажать нельзя.
-        StopJob();
-        var generation = _jobGeneration;
-        IsRunning = true;
+        // Компиляция — уже часть работы: «Стоп» во время неё отменяет запуск.
+        slot.Stop();
+        var generation = slot.Generation;
+        slot.IsRunning = true;
         Status = "Компилирую скрипт…";
 
         // Первая компиляция Roslyn занимает 1–3 с — не в UI-потоке.
         var code = ScriptText;
         var (script, errors) = await Task.Run(() => PointScript.Compile(code));
-        if (generation != _jobGeneration)
-            return; // пока компилировали, нажали «Стоп» или начали другую работу
+        if (generation != slot.Generation)
+            return; // пока компилировали, нажали «Стоп» или загрузили файл
         if (script is null)
         {
-            IsRunning = false;
+            slot.IsRunning = false;
             ScriptErrors = string.Join("\n", errors);
             Status = errors.Count == 1 ? $"Ошибка в скрипте: {errors[0]}" : $"Ошибок в скрипте — {errors.Count}: {errors[0]} …";
             _log.Error("Скрипт не скомпилирован: " + string.Join("; ", errors));
@@ -111,137 +134,208 @@ public partial class MainViewModel
         }
         ScriptErrors = "";
 
-        var total = Chart.Points.Count;
         var failed = 0;
-        _log.Info($"Пересчёт запущен: точек {total}, интервал {interval.TotalMilliseconds} мс");
-        StartJob(_recalc.Recalculate(Chart.Points, script.RunAsync, interval), update =>
+        _log.Info($"Пересчёт запущен: точек {Chart.Points.Count}, задержка {interval.TotalMilliseconds} мс");
+        StartJob(slot, _recalc.Recalculate(() => Chart.Snapshot, script.RunAsync, interval), update =>
         {
             switch (update.Kind)
             {
                 case PointUpdateKind.Started:
-                    Status = $"Пересчёт: точка {update.Index + 1} из {total}";
+                    Status = $"Пересчёт: точка №{update.Key + 1}, всего точек {Chart.Points.Count}";
                     break;
                 case PointUpdateKind.Failed:
-                    // Точка остаётся прежней, пересчёт идёт дальше (таблица краёв этапа 2, подтверждено в В19).
+                    // Точка остаётся прежней, пересчёт идёт дальше (таблица краёв этапа 2 ТЗ v2, В19).
                     failed++;
                     _log.Error(update.Error!);
                     Status = $"{update.Error} — точка пропущена, пересчёт идёт дальше (ошибок: {failed}, подробности в журнале)";
                     break;
             }
-        }, "Пересчёт остановлен", "Пересчёт закончен");
+        }, "Пересчёт");
     }
 
-    private void Recreate()
+    /// <summary>«Добавить»: проверяет ввод и запускает появление случайных точек в заданных диапазонах.</summary>
+    private void StartAdd()
     {
-        if (!TryParseInterval(out var interval) || !TryParseRecreate(out var count, out var x, out var y))
+        var slot = AddSlot;
+        if (!TryParseDelay(slot, out var interval) || !TryParseCount(AddCount, "добавить", out var count)
+            || !TryRange(AddXFrom, AddXTo, "X", out var x) || !TryRange(AddYFrom, AddYTo, "Y", out var y))
             return;
 
-        StopJob();
-        Chart.Points = [];
-        Chart.Polygons = [];
-        // Оси сразу ставим на введённые диапазоны: иначе они «прыгали» бы с каждой новой точкой.
-        Chart.XRange = x;
-        Chart.YRange = y;
-        StartJob(_recalc.Recreate(count, x, y, interval),
-            update => Status = $"Пересоздание: точка {update.Index + 1} из {count}",
-            "Пересоздание остановлено", "Пересоздание: готово");
-        _log.Info($"Пересоздание запущено: точек {count}, X {x.Min}…{x.Max}, Y {y.Min}…{y.Max}, интервал {interval.TotalMilliseconds} мс");
+        _log.Info($"Добавление запущено: точек {count}, X {x.Min}…{x.Max}, Y {y.Min}…{y.Max}, задержка {interval.TotalMilliseconds} мс");
+        var added = 0;
+        StartJob(slot, _recalc.Add(count, x, y, interval, () => Chart.Snapshot), update =>
+        {
+            if (update.Kind == PointUpdateKind.Added)
+                Status = $"Добавление: точка {++added} из {count}";
+        }, "Добавление");
     }
 
-    private void Stop()
+    /// <summary>«Удалить»: проверяет ввод и запускает удаление случайных точек по одной.</summary>
+    private void StartRemove()
     {
-        StopJob();
+        var slot = RemoveSlot;
+        if (!TryParseDelay(slot, out var interval) || !TryParseCount(RemoveCount, "удалить", out var count))
+            return;
+
+        _log.Info($"Удаление запущено: точек {count}, задержка {interval.TotalMilliseconds} мс");
+        var removed = 0;
+        StartJob(slot, _recalc.Remove(count, interval, () => Chart.Snapshot), update =>
+        {
+            if (update.Kind == PointUpdateKind.Removed)
+                Status = $"Удаление: точка №{update.Key + 1} ({++removed} из {count})";
+        }, "Удаление");
+    }
+
+    /// <summary>Кнопка работы в режиме «Стоп»: останавливает только эту работу.</summary>
+    private Task StopSlot(JobSlot slot)
+    {
+        StopSlotNow(slot);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Останавливает одну работу и пишет об этом в строку состояния и журнал.</summary>
+    private void StopSlotNow(JobSlot slot)
+    {
+        StopWork(slot);
+        Status = $"{slot.Title}: остановлено (задержка {slot.DelayMs} мс). Точек — {Chart.Points.Count}";
+        _log.Info(Status);
+    }
+
+    /// <summary>«Стоп всё»: останавливает все работы и пишет об этом в строку состояния и журнал.</summary>
+    private void StopAllWithStatus()
+    {
+        StopAll();
         Status = $"Остановлено. Точек — {Chart.Points.Count}";
         _log.Info(Status);
     }
 
-    /// <summary>Останавливает текущую работу: отписка отменяет идущий шаг скрипта, скрытые точки снова видны.</summary>
-    private void StopJob()
+    /// <summary>Останавливает все три работы (загрузка файла, «Стоп всё»).</summary>
+    private void StopAll()
     {
-        _jobGeneration++;
-        _job.Disposable = null;
-        IsRunning = false;
-        if (Chart.HiddenPoints.Count > 0)
+        StopWorkAndLog(RecalcSlot);
+        StopWorkAndLog(AddSlot);
+        StopWorkAndLog(RemoveSlot);
+    }
+
+    /// <summary>Останавливает запущенный слот и записывает его задержку в журнал.</summary>
+    private void StopWorkAndLog(JobSlot slot)
+    {
+        if (!slot.IsRunning)
+            return;
+        StopWork(slot);
+        _log.Info($"{slot.Title}: остановлено (задержка {slot.DelayMs} мс). Точек — {Chart.Points.Count}");
+    }
+
+    /// <summary>
+    /// Останавливает работу слота: отписка отменяет идущий шаг и закрывает её подключение к графику.
+    /// У пересчёта ещё и скрытые точки снова становятся видны — скрывает точки только он.
+    /// </summary>
+    private void StopWork(JobSlot slot)
+    {
+        slot.Stop();
+        if (slot == RecalcSlot && Chart.HiddenPoints.Count > 0)
             Chart.HiddenPoints = new HashSet<int>();
     }
 
-    /// <summary>Событие работы — изменения точек для асинхронного входа графика.</summary>
+    /// <summary>Событие работы — изменения точек по ключу для асинхронного входа графика.</summary>
     internal static IEnumerable<PointChange> ToChanges(PointUpdate update) => update.Kind switch
     {
         // На время шага скрипта точка скрыта.
-        PointUpdateKind.Started => [new PointChange.Hide(update.Index)],
-        PointUpdateKind.Finished => [new PointChange.Update(update.Index, update.Point), new PointChange.Show(update.Index)],
+        PointUpdateKind.Started => [new PointChange.HideKey(update.Key)],
+        PointUpdateKind.Finished => [new PointChange.UpdateKey(update.Key, update.Point), new PointChange.ShowKey(update.Key)],
         // Шаг упал — точка прежняя и снова видна.
-        PointUpdateKind.Failed => [new PointChange.Show(update.Index)],
+        PointUpdateKind.Failed => [new PointChange.ShowKey(update.Key)],
         PointUpdateKind.Added => [new PointChange.Add(update.Point)],
+        PointUpdateKind.Removed => [new PointChange.RemoveKey(update.Key)],
         _ => [],
     };
 
+    /// <summary>
+    /// Запускает работу в слоте: её изменения точек идут в график через своё подключение, события — в строку состояния.
+    /// Прежняя работа этого же слота перед этим останавливается; другие слоты не трогаются.
+    /// </summary>
     /// <param name="onUpdate">Что показать в строке состояния и журнале по событию работы (точки меняет график).</param>
-    /// <param name="stoppedText">Начало сообщения, если работа оборвалась с ошибкой.</param>
-    /// <param name="doneText">Начало сообщения, если работа закончилась сама.</param>
-    private void StartJob(IObservable<PointUpdate> updates, Action<PointUpdate> onUpdate, string stoppedText, string doneText)
+    /// <param name="name">Название работы для сообщений: «Пересчёт», «Добавление», «Удаление».</param>
+    private void StartJob(JobSlot slot, IObservable<PointUpdate> updates, Action<PointUpdate> onUpdate, string name)
     {
-        StopJob();
-        var generation = _jobGeneration;
-        IsRunning = true;
+        StopWork(slot);
+        var generation = slot.Generation;
+        slot.IsRunning = true;
 
         // Один запуск работы на двух слушателей: график (изменения точек) и строка состояния.
         // Без Publish скрипт выполнялся бы дважды.
         var shared = updates.Publish();
-        // График подписывается первым: на завершении работы он успевает применить последнюю пачку
-        // раньше, чем строка состояния сообщит «готово» с числом точек.
         var connection = Chart.Connect(shared.SelectMany(ToChanges));
+        // Работа кончилась сама — подключение не обрываем: последние изменения ещё ждут кадра,
+        // график применит их и закроет подключение сам. Обрываем только при «Стоп» и ошибке.
+        var finished = false;
+        var chart = Disposable.Create(() =>
+        {
+            if (!finished)
+                connection.Dispose();
+        });
         var status = shared
             .ObserveOn(_ui)
-            .Where(_ => generation == _jobGeneration)
+            .Where(_ => generation == slot.Generation)
             .Subscribe(
-                onUpdate,
+                update =>
+                {
+                    if (update.Kind == PointUpdateKind.Stopped)
+                    {
+                        // Работа закончилась сама: точек не осталось или достигнут предел.
+                        finished = true;
+                        StopWork(slot);
+                        Status = $"{name}: {update.Error} (задержка {slot.DelayMs} мс). Точек — {Chart.Points.Count}";
+                        _log.Info(Status);
+                        return;
+                    }
+                    onUpdate(update);
+                },
                 error =>
                 {
-                    if (generation != _jobGeneration)
+                    if (generation != slot.Generation)
                         return;
-                    StopJob();
-                    Status = $"{stoppedText}: {error.Message}";
+                    StopWork(slot);
+                    Status = $"{name}: остановлено из-за ошибки (задержка {slot.DelayMs} мс) — {error.Message}";
                     _log.Error(Status);
                 },
                 () =>
                 {
-                    if (generation != _jobGeneration)
+                    if (generation != slot.Generation)
                         return;
-                    StopJob();
-                    Status = $"{doneText}, точек — {Chart.Points.Count}";
+                    finished = true;
+                    StopWork(slot);
+                    Status = $"{name}: готово (задержка {slot.DelayMs} мс), точек — {Chart.Points.Count}";
                     _log.Info(Status);
                 });
-        _job.Disposable = new CompositeDisposable(status, connection, shared.Connect());
+        slot.Job.Disposable = new CompositeDisposable(status, chart, shared.Connect());
     }
 
-    private bool TryParseInterval(out TimeSpan interval)
+    /// <summary>Разбирает задержку работы (целое число мс от 0 до 3 600 000). Не подошла — сообщение и false.</summary>
+    private bool TryParseDelay(JobSlot slot, out TimeSpan interval)
     {
         interval = default;
-        if (!int.TryParse(IntervalMs?.Trim(), out var ms) || ms is < 0 or > 3_600_000)
+        if (!int.TryParse(slot.DelayMs?.Trim(), out var ms) || ms is < 0 or > 3_600_000)
         {
-            Status = "Интервал — целое число миллисекунд от 0 до 3 600 000";
+            Status = $"{slot.Title}: задержка — целое число миллисекунд от 0 до 3 600 000";
             return false;
         }
         interval = TimeSpan.FromMilliseconds(ms);
         return true;
     }
 
-    private bool TryParseRecreate(out int count, out AxisRange x, out AxisRange y)
+    /// <summary>Разбирает число точек для «Добавить» или «Удалить» (1–30 000). Ошибка — сообщение и false.</summary>
+    private bool TryParseCount(string text, string action, out int count)
     {
-        count = 0;
-        x = y = default;
-        if (!int.TryParse(RecreateCount?.Trim(), out count) || count is < 1 or > CsvPointReader.MaxPoints)
+        if (!int.TryParse(text?.Trim(), out count) || count is < 1 or > CrossPlotModel.MaxPoints)
         {
-            Status = $"Число точек — от 1 до {CsvPointReader.MaxPoints}";
+            Status = $"Сколько {action}: число от 1 до {CrossPlotModel.MaxPoints}";
             return false;
         }
-        if (!TryRange(RecreateXFrom, RecreateXTo, "X", out x) || !TryRange(RecreateYFrom, RecreateYTo, "Y", out y))
-            return false;
         return true;
     }
 
+    /// <summary>Разбирает диапазон одной оси: оба значения — числа, «от» меньше «до». Ошибка — сообщение и false.</summary>
     private bool TryRange(string from, string to, string axis, out AxisRange range)
     {
         range = default;

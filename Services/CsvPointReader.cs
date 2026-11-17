@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
-using KrossPlot.Chart;
+using CrossPlot.Chart;
 
-namespace KrossPlot.Services;
+namespace CrossPlot.Services;
 
 /// <summary>Ошибка в CSV-файле. Сообщение уже готово для показа пользователю и содержит номер строки.</summary>
 public sealed class CsvFormatException(string message, int? lineNumber = null) : FormatException(message)
@@ -27,6 +27,10 @@ public static class CsvPointReader
 
     private static readonly string[] ColumnNames = ["X", "Y", "C"];
 
+    /// <summary>
+    /// Читает все точки из потока. Пустые строки пропускает.
+    /// Ошибка формата, больше 30 000 точек или ни одной точки — CsvFormatException с номером строки.
+    /// </summary>
     public static async Task<IReadOnlyList<PlotPoint>> ReadAsync(Stream stream)
     {
         using var reader = new StreamReader(stream);
@@ -66,6 +70,7 @@ public static class CsvPointReader
         return new PlotPoint(x, y, c);
     }
 
+    /// <summary>Разбирает одно число; принимает и точку, и запятую. Не число, NaN или бесконечность — ошибка с номером строки и столбцом.</summary>
     private static double ParseNumber(string text, int column, int lineNo)
     {
         var trimmed = text.Trim();

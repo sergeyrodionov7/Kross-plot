@@ -26,19 +26,19 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Восстановление пакетов
-        run: dotnet restore Kross-plot.slnx
+        run: dotnet restore Cross-plot.slnx
 
       - name: Сборка
-        run: dotnet build Kross-plot.slnx --configuration Release --no-restore
+        run: dotnet build Cross-plot.slnx --configuration Release --no-restore
 
       - name: Тесты
-        run: dotnet test Kross-plot.slnx --configuration Release --no-build --logger "trx;LogFileName=tests.trx"
+        run: dotnet test Cross-plot.slnx --configuration Release --no-build --logger "trx;LogFileName=tests.trx"
 
       - name: Публикация приложения под ${{ runner.os }}
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then rid=linux-x64; else rid=win-x64; fi
-          dotnet publish Kross-plot.csproj --configuration Release --runtime "$rid" --self-contained false --output "publish/$rid"
+          dotnet publish Cross-plot.csproj --configuration Release --runtime "$rid" --self-contained false --output "publish/$rid"
 
       - name: Результаты тестов
         if: always()

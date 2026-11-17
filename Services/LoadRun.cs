@@ -5,20 +5,24 @@ using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using KrossPlot.Chart;
+using CrossPlot.Chart;
+using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 
-namespace KrossPlot.Services;
+namespace CrossPlot.Services;
 
 /// <summary>
 /// Замер нагрузки в настоящем окне (T21; US-6, сценарий 3; US-7, сценарии 1–2): запуск с ключом <c>--нагрузка</c>.
 /// 30 000 случайных точек, фоновый источник подаёт 1000 изменений в секунду через асинхронный вход графика,
-/// счётчик <see cref="CrossPlot.RenderedFrames"/> даёт кадры в секунду самого графика. Итог — в журнал, затем выход.
+/// счётчик <see cref="CrossPlotControl.RenderedFrames"/> даёт кадры в секунду самого графика. Итог — в журнал, затем выход.
 /// </summary>
 public static class LoadRun
 {
+    /// <summary>Ключ командной строки, включающий замер.</summary>
     public const string Switch = "--нагрузка";
 
+    /// <summary>Сколько точек на графике во время замера.</summary>
     public const int PointCount = 30_000;
+    /// <summary>Сколько изменений точек в секунду подаёт источник.</summary>
     public const int ChangesPerSecond = 1000;
 
     private static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(2);
@@ -56,7 +60,7 @@ public static class LoadRun
     {
         chart.Points = RandomPoints(PointCount, new Random(1));
         await Task.Delay(TimeSpan.FromMilliseconds(500)); // окно разложилось и нарисовало первый кадр
-        var plot = window.GetVisualDescendants().OfType<CrossPlot>().First();
+        var plot = window.GetVisualDescendants().OfType<CrossPlotControl>().First();
 
         long sent = 0, rejected = 0;
         using var rejections = chart.Rejected.Subscribe(_ => rejected++);

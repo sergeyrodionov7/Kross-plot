@@ -1,19 +1,24 @@
 ﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using KrossPlot.Services;
-using KrossPlot.ViewModels;
-using KrossPlot.Views;
+using CrossPlot.Services;
+using CrossPlot.ViewModels;
+using CrossPlot.Views;
 
-namespace KrossPlot;
+namespace CrossPlot;
 
 public partial class App : Application
 {
+    /// <summary>Загружает разметку приложения из App.axaml (стили, ресурсы).</summary>
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
     }
 
+    /// <summary>
+    /// Avalonia готова: создаём главное окно, журнал и модель представления, связываем их.
+    /// Ключи запуска: «--нагрузка» — замер кадров в секунду, путь к CSV — сразу открыть файл.
+    /// </summary>
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -25,7 +30,7 @@ public partial class App : Application
             desktop.MainWindow = window;
 
             // Компилятор скриптов прогреваем заранее, в фоне: первое «Пересчитать» не будет ждать 1–3 с.
-            _ = KrossPlot.Services.Scripting.PointScript.WarmUpAsync();
+            _ = CrossPlot.Services.Scripting.PointScript.WarmUpAsync();
 
             // Ключ «--нагрузка» — замер кадров в секунду под потоком изменений (T21); итог пишется в журнал.
             if (desktop.Args is [LoadRun.Switch, ..])

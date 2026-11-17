@@ -2,7 +2,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 
-namespace KrossPlot.Services;
+namespace CrossPlot.Services;
 
 /// <summary>Буфер обмена за интерфейсом — чтобы модель представления проверялась без окна.</summary>
 public interface IClipboardService

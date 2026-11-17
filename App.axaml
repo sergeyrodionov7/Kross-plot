@@ -1,7 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="KrossPlot.App"
-             xmlns:local="using:KrossPlot"
+             x:Class="CrossPlot.App"
+             xmlns:local="using:CrossPlot"
              RequestedThemeVariant="Default">
              <!-- «Default» — тема как в системе; можно задать «Dark» (тёмная) или «Light» (светлая). -->
 

@@ -5,9 +5,9 @@ using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using KrossPlot.Chart;
+using CrossPlot.Chart;
 
-namespace KrossPlot.Services;
+namespace CrossPlot.Services;
 
 /// <summary>
 /// Замер нагрузки в настоящем окне (T21; US-6, сценарий 3; US-7, сценарии 1–2): запуск с ключом <c>--нагрузка</c>.

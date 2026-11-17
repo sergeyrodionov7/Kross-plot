@@ -5,12 +5,12 @@ using System.Linq;
 using RxVoid = ReactiveUI.Primitives.RxVoid;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
-using KrossPlot.Chart;
-using KrossPlot.Services;
+using CrossPlot.Chart;
+using CrossPlot.Services;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 
-namespace KrossPlot.ViewModels;
+namespace CrossPlot.ViewModels;
 
 /// <summary>Столбец правой панели, по которому сортируют.</summary>
 public enum PanelColumn

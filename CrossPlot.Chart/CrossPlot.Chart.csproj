@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>CrossPlot.Chart</RootNamespace>
+    <!-- XML-комментарии публичного API идут в подсказки IDE у тех, кто подключает библиотеку. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- Тестам нужен доступ к внутренним методам контрола (например, где лежит подпись оси). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="CrossPlot.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.5" />
+    <PackageReference Include="Avalonia.Skia" Version="12.1.5" />
+    <!-- Реактивная модель графика (ТЗ v2, п. 5): ReactiveObject, WhenAnyValue, атрибуты [Reactive]. -->
+    <PackageReference Include="ReactiveUI.Avalonia" Version="12.1.6" />
+    <!-- Время — Buffer, Throttle, таймеры — на Rx.NET: в тестах его ведёт TestScheduler (ADR-2). -->
+    <PackageReference Include="System.Reactive" Version="7.0.0" />
+  </ItemGroup>
+</Project>

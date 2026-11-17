@@ -6,9 +6,9 @@ using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KrossPlot.Chart;
+using CrossPlot.Chart;
 
-namespace KrossPlot.Services;
+namespace CrossPlot.Services;
 
 /// <summary>Что произошло с точкой.</summary>
 public enum PointUpdateKind

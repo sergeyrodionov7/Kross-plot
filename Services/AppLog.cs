@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
-namespace KrossPlot.Services;
+namespace CrossPlot.Services;
 
 /// <summary>
 /// Журнал приложения: что загружено и выгружено, запуски и остановки пересчёта, ошибки скрипта по точкам.
@@ -24,9 +24,9 @@ public interface IAppLog
 /// </summary>
 public sealed class FileAppLog(string path) : IAppLog
 {
-    /// <summary>Где журнал лежит по умолчанию: …/AppData/Local/Kross-plot/kross-plot.log (на Linux и macOS — ~/.local/share/Kross-plot).</summary>
+    /// <summary>Где журнал лежит по умолчанию: …/AppData/Local/Cross-plot/cross-plot.log (на Linux и macOS — ~/.local/share/Cross-plot).</summary>
     public static string DefaultPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kross-plot", "kross-plot.log");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cross-plot", "cross-plot.log");
 
     private readonly object _gate = new();
 

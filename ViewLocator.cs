@@ -2,9 +2,9 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using KrossPlot.ViewModels;
+using CrossPlot.ViewModels;
 
-namespace KrossPlot;
+namespace CrossPlot;
 
 /// <summary>
 /// По модели представления находит и создаёт соответствующее ей представление (окно или контрол).

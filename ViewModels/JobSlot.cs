@@ -3,7 +3,7 @@ using System.Reactive.Disposables;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 
-namespace KrossPlot.ViewModels;
+namespace CrossPlot.ViewModels;
 
 /// <summary>
 /// Слот одной работы над точками (T29, US-9): «Пересчитать», «Добавить» или «Удалить».

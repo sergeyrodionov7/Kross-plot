@@ -6,13 +6,13 @@ using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
-using KrossPlot.Chart;
-using KrossPlot.Services;
-using KrossPlot.Services.Scripting;
+using CrossPlot.Chart;
+using CrossPlot.Services;
+using CrossPlot.Services.Scripting;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 
-namespace KrossPlot.ViewModels;
+namespace CrossPlot.ViewModels;
 
 /// <summary>
 /// Три одновременные работы над точками (ТЗ v3, US-9; задачи T28–T30): «Пересчитать», «Добавить», «Удалить».

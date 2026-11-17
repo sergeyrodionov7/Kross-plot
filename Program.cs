@@ -2,7 +2,7 @@
 using ReactiveUI.Avalonia;
 using System;
 
-namespace KrossPlot;
+namespace CrossPlot;
 
 sealed class Program
 {

@@ -3,9 +3,9 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using KrossPlot.Chart;
+using CrossPlot.Chart;
 
-namespace KrossPlot.Services;
+namespace CrossPlot.Services;
 
 /// <summary>
 /// Выгружает точки в CSV «X;Y;C» — тот же формат, что читает <see cref="CsvPointReader"/>.

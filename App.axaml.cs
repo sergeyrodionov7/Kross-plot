@@ -1,11 +1,11 @@
 ﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using KrossPlot.Services;
-using KrossPlot.ViewModels;
-using KrossPlot.Views;
+using CrossPlot.Services;
+using CrossPlot.ViewModels;
+using CrossPlot.Views;
 
-namespace KrossPlot;
+namespace CrossPlot;
 
 public partial class App : Application
 {
@@ -30,7 +30,7 @@ public partial class App : Application
             desktop.MainWindow = window;
 
             // Компилятор скриптов прогреваем заранее, в фоне: первое «Пересчитать» не будет ждать 1–3 с.
-            _ = KrossPlot.Services.Scripting.PointScript.WarmUpAsync();
+            _ = CrossPlot.Services.Scripting.PointScript.WarmUpAsync();
 
             // Ключ «--нагрузка» — замер кадров в секунду под потоком изменений (T21); итог пишется в журнал.
             if (desktop.Args is [LoadRun.Switch, ..])

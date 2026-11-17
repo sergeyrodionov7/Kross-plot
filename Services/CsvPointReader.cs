@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
-using KrossPlot.Chart;
+using CrossPlot.Chart;
 
-namespace KrossPlot.Services;
+namespace CrossPlot.Services;
 
 /// <summary>Ошибка в CSV-файле. Сообщение уже готово для показа пользователю и содержит номер строки.</summary>
 public sealed class CsvFormatException(string message, int? lineNumber = null) : FormatException(message)

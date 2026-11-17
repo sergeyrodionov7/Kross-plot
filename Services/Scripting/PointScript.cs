@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KrossPlot.Chart;
+using CrossPlot.Chart;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Scripting;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Scripting;
 
-namespace KrossPlot.Services.Scripting;
+namespace CrossPlot.Services.Scripting;
 
 /// <summary>
 /// Переменные, которые видит скрипт пересчёта: x, y, c — точка до пересчёта; Point(x, y, c) — собрать новую точку.
@@ -82,7 +82,7 @@ public sealed class PointScript
     {
         var options = ScriptOptions.Default
             .WithReferences(typeof(PlotPoint).Assembly, typeof(Math).Assembly)
-            .WithImports("System", "System.Linq", "System.Collections.Generic", "System.Math", "KrossPlot.Chart");
+            .WithImports("System", "System.Linq", "System.Collections.Generic", "System.Math", "CrossPlot.Chart");
 
         // Сначала проверяем то, что написал пользователь, — чтобы номера строк в ошибках совпадали с его текстом.
         var userScript = CSharpScript.Create<PlotPoint>(code, options, typeof(ScriptGlobals));

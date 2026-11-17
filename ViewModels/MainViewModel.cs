@@ -5,12 +5,12 @@ using RxVoid = ReactiveUI.Primitives.RxVoid;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Avalonia.Media;
-using KrossPlot.Chart;
-using KrossPlot.Services;
+using CrossPlot.Chart;
+using CrossPlot.Services;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 
-namespace KrossPlot.ViewModels;
+namespace CrossPlot.ViewModels;
 
 /// <summary>
 /// Главный экран. Модель намеренно тонкая: только вызывает сервисы и показывает их результат.

@@ -1,4 +1,4 @@
-﻿# Kross-plot
+﻿# Cross-plot
 
 Кросс-плот для аналитика: до 30 000 точек X, Y с цветом по значению C, полигоны для выделения групп точек
 и пересчёт точек скриптом C# в реальном времени. Avalonia 12, .NET 10, MVVM на ReactiveUI (ReactiveUI.Avalonia 12.1.6),
@@ -8,9 +8,9 @@
 
 | Проект | Что внутри |
 | --- | --- |
-| `KrossPlot.Chart/` | Библиотека: контрол `CrossPlot`, реактивная модель `CrossPlotModel`, асинхронный вход точек `Connect`, точки в полигонах. Ничего не знает о приложении. Описание API — [KrossPlot.Chart/README.md](KrossPlot.Chart/README.md). |
-| `Kross-plot.csproj` (корень) | Приложение-пример подключения: окно, модель представления, чтение и выгрузка CSV, три независимые работы над точками, скрипт на Roslyn, журнал. |
-| `Tests/KrossPlot.Tests/` | Тесты (xUnit 3): логика, Rx-конвейеры на виртуальном времени, контрол и окно без экрана (Avalonia.Headless). |
+| `CrossPlot.Chart/` | Библиотека: контрол `CrossPlot`, реактивная модель `CrossPlotModel`, асинхронный вход точек `Connect`, точки в полигонах. Ничего не знает о приложении. Описание API — [CrossPlot.Chart/README.md](CrossPlot.Chart/README.md). |
+| `Cross-plot.csproj` (корень) | Приложение-пример подключения: окно, модель представления, чтение и выгрузка CSV, три независимые работы над точками, скрипт на Roslyn, журнал. |
+| `Tests/CrossPlot.Tests/` | Тесты (xUnit 3): логика, Rx-конвейеры на виртуальном времени, контрол и окно без экрана (Avalonia.Headless). |
 
 Правило: состояние графика живёт в `CrossPlotModel` библиотеки, контрол привязан к ней в XAML. Точки из фоновых работ
 («Пересчитать», «Добавить», «Удалить») меняет только асинхронный вход `Connect` — все подключения объединяются в
@@ -24,26 +24,26 @@
 Нужен .NET SDK 10.
 
 ```bash
-dotnet build Kross-plot.slnx
+dotnet build Cross-plot.slnx
 ```
 
 ```bash
-dotnet run --project Kross-plot.csproj -- путь/к/файлу.csv
+dotnet run --project Cross-plot.csproj -- путь/к/файлу.csv
 ```
 
 ```bash
-dotnet test Kross-plot.slnx
+dotnet test Cross-plot.slnx
 ```
 
 CI (GitHub Actions) на каждый push собирает, тестирует и публикует приложение на Windows и Ubuntu.
 Сборка под другие системы (Linux — собирается и проходит тесты в CI, ручной запуск в окне — позже; macOS не проверяется):
 
 ```bash
-dotnet publish Kross-plot.csproj -c Release -r linux-x64 --self-contained false
+dotnet publish Cross-plot.csproj -c Release -r linux-x64 --self-contained false
 ```
 
 ```bash
-dotnet publish Kross-plot.csproj -c Release -r osx-arm64 --self-contained false
+dotnet publish Cross-plot.csproj -c Release -r osx-arm64 --self-contained false
 ```
 
 ## Как пользоваться
@@ -73,7 +73,7 @@ dotnet publish Kross-plot.csproj -c Release -r osx-arm64 --self-contained false
 ## Замер нагрузки
 
 ```bash
-dotnet run --project Kross-plot.csproj -c Release -- --нагрузка
+dotnet run --project Cross-plot.csproj -c Release -- --нагрузка
 ```
 
 30 000 случайных точек, фоновый источник подаёт 1000 изменений в секунду через асинхронный вход графика; через 12 с
@@ -84,7 +84,7 @@ dotnet run --project Kross-plot.csproj -c Release -- --нагрузка
 
 Загрузка и выгрузка файлов, запуски и остановки пересчёта, ошибки скрипта по точкам, отклонённые изменения точек
 и итог замера нагрузки пишутся в
-`%LOCALAPPDATA%\Kross-plot\kross-plot.log` (на Linux и macOS — `~/.local/share/Kross-plot/kross-plot.log`).
+`%LOCALAPPDATA%\Cross-plot\cross-plot.log` (на Linux и macOS — `~/.local/share/Cross-plot/cross-plot.log`).
 
 ## Известные ограничения
 

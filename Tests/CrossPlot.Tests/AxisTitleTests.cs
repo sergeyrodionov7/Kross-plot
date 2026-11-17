@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using CrossPlot.Chart;
+using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 
 namespace CrossPlot.Tests;
 
@@ -12,9 +13,9 @@ namespace CrossPlot.Tests;
 public class AxisTitleTests
 {
     /// <summary>Окно 800×600 с графиком из двух точек (0; 0) и (10; 10), уже нарисованное.</summary>
-    private static (Window Window, CrossPlot Plot) Show()
+    private static (Window Window, CrossPlotControl Plot) Show()
     {
-        var plot = new CrossPlot { Points = [new PlotPoint(0, 0, 0), new PlotPoint(10, 10, 100)] };
+        var plot = new CrossPlotControl { Points = [new PlotPoint(0, 0, 0), new PlotPoint(10, 10, 100)] };
         var window = new Window { Width = 800, Height = 600, Content = plot };
         window.Show();
         window.CaptureRenderedFrame();
@@ -22,7 +23,7 @@ public class AxisTitleTests
     }
 
     /// <summary>Щёлкает по названию оси, заменяет текст в поле ввода на <paramref name="text"/> и нажимает <paramref name="finish"/> (по умолчанию Enter).</summary>
-    private static void EditTitle(Window window, CrossPlot plot, AxisTitle axis, string text, PhysicalKey finish = PhysicalKey.Enter)
+    private static void EditTitle(Window window, CrossPlotControl plot, AxisTitle axis, string text, PhysicalKey finish = PhysicalKey.Enter)
     {
         var center = plot.EditableTitleArea(axis).Center;
         window.MouseDown(center, MouseButton.Left);
@@ -96,7 +97,7 @@ public class AxisTitleTests
     [AvaloniaFact]
     public void Пустое_название_возвращает_исходное_слишком_длинное_не_принимается()
     {
-        var plot = new CrossPlot { XTitle = "Глубина" };
+        var plot = new CrossPlotControl { XTitle = "Глубина" };
 
         Assert.Null(plot.TryApplyTitleEdit(AxisTitle.X, "   "));
         Assert.Equal("X", plot.XTitle);

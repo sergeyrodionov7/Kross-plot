@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using CrossPlot.Chart;
+using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 using Microsoft.Reactive.Testing;
 using ReactiveUI;
 
@@ -33,7 +34,7 @@ public class LoadTests
             .Select(_ => new PlotPoint(random.NextDouble() * 1000, random.NextDouble() * 1000, random.NextDouble() * 99))
             .ToArray();
 
-        var plot = new CrossPlot();
+        var plot = new CrossPlotControl();
         using var binding = model.WhenAnyValue(x => x.Points).Subscribe(p => plot.Points = p);
         using var hiddenBinding = model.WhenAnyValue(x => x.HiddenPoints).Subscribe(h => plot.HiddenPoints = h);
         var window = new Window { Width = 1200, Height = 800, Content = plot };

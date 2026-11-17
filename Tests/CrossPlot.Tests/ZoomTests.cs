@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using CrossPlot.Chart;
+using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 using CrossPlot.ViewModels;
 
 namespace CrossPlot.Tests;
@@ -16,9 +17,9 @@ public class ZoomTests
     private static readonly PlotPoint[] Points = [new(0, 0, 0), new(10, 10, 100), new(5, 5, 50)];
 
     /// <summary>Окно 800×600 с графиком в заданном режиме мыши, уже нарисованное.</summary>
-    private static (Window Window, CrossPlot Plot) Show(CrossPlotMode mode)
+    private static (Window Window, CrossPlotControl Plot) Show(CrossPlotMode mode)
     {
-        var plot = new CrossPlot { Points = Points, Mode = mode };
+        var plot = new CrossPlotControl { Points = Points, Mode = mode };
         var window = new Window { Width = 800, Height = 600, Content = plot };
         window.Show();
         window.CaptureRenderedFrame();

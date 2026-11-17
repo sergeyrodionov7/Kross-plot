@@ -8,6 +8,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CrossPlot.Chart;
+using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 
 namespace CrossPlot.Tests;
 
@@ -18,9 +19,9 @@ public class ScaleEditingTests
     private static readonly Color Blue = Color.Parse("#0000FF");
 
     /// <summary>Окно 800×600 с графиком из одной точки и заданной цветовой шкалой, уже нарисованное.</summary>
-    private static (Window Window, CrossPlot Plot) Show(ColorScale scale)
+    private static (Window Window, CrossPlotControl Plot) Show(ColorScale scale)
     {
-        var plot = new CrossPlot { Points = [new PlotPoint(0, 0, 40)], ColorScale = scale };
+        var plot = new CrossPlotControl { Points = [new PlotPoint(0, 0, 40)], ColorScale = scale };
         var window = new Window { Width = 800, Height = 600, Content = plot };
         window.Show();
         window.CaptureRenderedFrame();
@@ -36,7 +37,7 @@ public class ScaleEditingTests
     }
 
     /// <summary>Все кнопки в открытом окошке опоры: образцы палитры и «Удалить опору».</summary>
-    private static IEnumerable<Button> MenuButtons(CrossPlot plot) =>
+    private static IEnumerable<Button> MenuButtons(CrossPlotControl plot) =>
         plot.StopMenuContent!.GetLogicalDescendants().OfType<Button>();
 
     /// <summary>Нажимает кнопку так, как будто по ней щёлкнули.</summary>

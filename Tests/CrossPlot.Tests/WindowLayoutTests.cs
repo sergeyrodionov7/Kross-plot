@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using CrossPlot.Chart;
+using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 using CrossPlot.Services;
 using CrossPlot.ViewModels;
 using CrossPlot.Views;
@@ -21,7 +22,7 @@ public class WindowLayoutTests
         var window = new MainWindow { Width = 1200, Height = 800, DataContext = vm };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var plot = window.GetLogicalDescendants().OfType<CrossPlot>().Single();
+        var plot = window.GetLogicalDescendants().OfType<CrossPlotControl>().Single();
         var openWidth = plot.Bounds.Width;
 
         await vm.TogglePanelCommand.Execute();

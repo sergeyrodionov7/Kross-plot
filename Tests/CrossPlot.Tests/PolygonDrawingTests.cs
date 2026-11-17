@@ -8,6 +8,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CrossPlot.Chart;
+using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 using CrossPlot.ViewModels;
 
 namespace CrossPlot.Tests;
@@ -19,9 +20,9 @@ public class PolygonDrawingTests
     private static readonly PlotPoint[] Points = [new(0, 0, 0), new(10, 10, 100), new(2, 2, 40), new(4, 2, 55)];
 
     /// <summary>Окно 800×600 с графиком в режиме рисования полигона (цвет — бирюзовый), уже нарисованное.</summary>
-    private static (Window Window, CrossPlot Plot) Show()
+    private static (Window Window, CrossPlotControl Plot) Show()
     {
-        var plot = new CrossPlot { Points = Points, Mode = CrossPlotMode.Polygon, PolygonColor = Colors.Teal };
+        var plot = new CrossPlotControl { Points = Points, Mode = CrossPlotMode.Polygon, PolygonColor = Colors.Teal };
         var window = new Window { Width = 800, Height = 600, Content = plot };
         window.Show();
         window.CaptureRenderedFrame();
@@ -29,7 +30,7 @@ public class PolygonDrawingTests
     }
 
     /// <summary>Щелчок мышью в точке данных (<paramref name="x"/>; <paramref name="y"/>); по умолчанию левой кнопкой.</summary>
-    private static void Click(Window window, CrossPlot plot, double x, double y, MouseButton button = MouseButton.Left)
+    private static void Click(Window window, CrossPlotControl plot, double x, double y, MouseButton button = MouseButton.Left)
     {
         var p = plot.DataToScreen(x, y);
         window.MouseDown(p, button);
@@ -45,7 +46,7 @@ public class PolygonDrawingTests
     }
 
     /// <summary>Рисует квадрат 0…4 × 0…4 щелчками и замыкает его клавишей Enter — получается полигон A.</summary>
-    private static void DrawSquareA(Window window, CrossPlot plot)
+    private static void DrawSquareA(Window window, CrossPlotControl plot)
     {
         Click(window, plot, 0, 0);
         Click(window, plot, 4, 0);

@@ -6,6 +6,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using CrossPlot.Chart;
+using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 
 namespace CrossPlot.Tests;
 
@@ -63,9 +64,9 @@ public class AxisRangeTests
     [AvaloniaFact]
     public void Без_заданных_диапазонов_оси_подбираются_по_данным()
     {
-        var plot = new CrossPlot { Points = Golden };
+        var plot = new CrossPlotControl { Points = Golden };
 
-        var (x, y) = CrossPlot.AxesFor(plot.Points!, plot.XRange, plot.YRange);
+        var (x, y) = CrossPlotControl.AxesFor(plot.Points!, plot.XRange, plot.YRange);
 
         Assert.Equal((0, 3.5, 0.5), (x.Min, x.Max, x.Step));
         Assert.Equal((-1, 2, 0.5), (y.Min, y.Max, y.Step));
@@ -74,7 +75,7 @@ public class AxisRangeTests
     [AvaloniaFact]
     public void Ввод_конца_оси_X_меняет_только_ось_X()
     {
-        var plot = new CrossPlot { Points = Golden };
+        var plot = new CrossPlotControl { Points = Golden };
 
         var error = plot.TryApplyAxisEdit(AxisEnd.XMax, "10");
 
@@ -86,7 +87,7 @@ public class AxisRangeTests
     [AvaloniaFact]
     public void Ввод_начала_оси_Y_сохраняет_её_конец()
     {
-        var plot = new CrossPlot { Points = Golden };
+        var plot = new CrossPlotControl { Points = Golden };
 
         Assert.Null(plot.TryApplyAxisEdit(AxisEnd.YMin, "-5,5"));
 
@@ -97,7 +98,7 @@ public class AxisRangeTests
     [AvaloniaFact]
     public void Ошибки_ввода_понятным_текстом_и_диапазон_не_меняется()
     {
-        var plot = new CrossPlot { Points = Golden };
+        var plot = new CrossPlotControl { Points = Golden };
 
         Assert.Equal("Введите число, например 12,5", plot.TryApplyAxisEdit(AxisEnd.XMin, "abc"));
         Assert.Equal("Начало оси должно быть меньше конца", plot.TryApplyAxisEdit(AxisEnd.XMin, "5"));
@@ -109,7 +110,7 @@ public class AxisRangeTests
     [AvaloniaFact]
     public void Щелчок_по_крайней_подписи_ввод_и_Enter_меняют_ось_размер_графика_прежний()
     {
-        var plot = new CrossPlot { Points = Golden };
+        var plot = new CrossPlotControl { Points = Golden };
         var window = new Window { Width = 800, Height = 600, Content = plot };
         window.Show();
         window.CaptureRenderedFrame();
@@ -137,7 +138,7 @@ public class AxisRangeTests
     [AvaloniaFact]
     public void Esc_закрывает_поле_без_изменений()
     {
-        var plot = new CrossPlot { Points = Golden };
+        var plot = new CrossPlotControl { Points = Golden };
         var window = new Window { Width = 800, Height = 600, Content = plot };
         window.Show();
         window.CaptureRenderedFrame();

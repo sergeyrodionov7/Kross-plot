@@ -66,12 +66,30 @@ public sealed class FileAppLog(string path) : IAppLog
 /// <summary>Журнал в памяти — для визуального редактора и тестов.</summary>
 public sealed class MemoryAppLog : IAppLog
 {
-    /// <summary>Записанные строки в порядке появления.</summary>
-    public List<string> Lines { get; } = [];
+    private readonly object _gate = new();
+    private readonly List<string> _lines = [];
+
+    /// <summary>Снимок записанных строк в порядке появления.</summary>
+    public IReadOnlyList<string> Lines
+    {
+        get
+        {
+            lock (_gate)
+                return _lines.ToArray();
+        }
+    }
 
     /// <summary>Добавляет строку «[инфо] сообщение».</summary>
-    public void Info(string message) => Lines.Add("[инфо] " + message);
+    public void Info(string message)
+    {
+        lock (_gate)
+            _lines.Add("[инфо] " + message);
+    }
 
     /// <summary>Добавляет строку «[ошибка] сообщение».</summary>
-    public void Error(string message) => Lines.Add("[ошибка] " + message);
+    public void Error(string message)
+    {
+        lock (_gate)
+            _lines.Add("[ошибка] " + message);
+    }
 }

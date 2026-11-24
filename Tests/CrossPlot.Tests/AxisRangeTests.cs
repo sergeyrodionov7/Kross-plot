@@ -17,6 +17,7 @@ public class AxisRangeTests
 
     private static readonly PlotPoint[] Golden = [new(1.5, 2, 40), new(3.25, -1, 100), new(0, 0, 0)];
 
+    /// <summary>Проверяемый сценарий: Заданный диапазон края ровно как ввели внутри круглые деления.</summary>
     [Fact]
     public void Заданный_диапазон_края_ровно_как_ввели_внутри_круглые_деления()
     {
@@ -27,6 +28,7 @@ public class AxisRangeTests
         Assert.Equal("10", axis.Format(10, Ru));
     }
 
+    /// <summary>Проверяемый сценарий: Деление слишком близко к краю пропускается.</summary>
     [Fact]
     public void Деление_слишком_близко_к_краю_пропускается()
     {
@@ -36,6 +38,7 @@ public class AxisRangeTests
         Assert.Equal([0, 10, 20, 30, 40, 50.5], axis.Ticks());
     }
 
+    /// <summary>Проверяемый сценарий: Ввод числа с запятой или точкой.</summary>
     [Theory]
     [InlineData("12,5", 12.5)]
     [InlineData(" 7.25 ", 7.25)]
@@ -46,6 +49,7 @@ public class AxisRangeTests
         Assert.Equal(expected, value);
     }
 
+    /// <summary>Проверяемый сценарий: Не число не принимается.</summary>
     [Theory]
     [InlineData("")]
     [InlineData("abc")]
@@ -55,12 +59,14 @@ public class AxisRangeTests
         Assert.False(AxisRange.TryParseValue(text, out _));
     }
 
+    /// <summary>Проверяемый сценарий: Начало не меньше конца нельзя.</summary>
     [Fact]
     public void Начало_не_меньше_конца_нельзя()
     {
         Assert.Throws<ArgumentException>(() => new AxisRange(5, 5));
     }
 
+    /// <summary>Проверяемый сценарий: Без заданных диапазонов оси подбираются по данным.</summary>
     [AvaloniaFact]
     public void Без_заданных_диапазонов_оси_подбираются_по_данным()
     {
@@ -72,6 +78,7 @@ public class AxisRangeTests
         Assert.Equal((-1, 2, 0.5), (y.Min, y.Max, y.Step));
     }
 
+    /// <summary>Проверяемый сценарий: Ввод конца оси X меняет только ось X.</summary>
     [AvaloniaFact]
     public void Ввод_конца_оси_X_меняет_только_ось_X()
     {
@@ -84,6 +91,7 @@ public class AxisRangeTests
         Assert.Null(plot.YRange);
     }
 
+    /// <summary>Проверяемый сценарий: Ввод начала оси Y сохраняет её конец.</summary>
     [AvaloniaFact]
     public void Ввод_начала_оси_Y_сохраняет_её_конец()
     {
@@ -95,6 +103,7 @@ public class AxisRangeTests
         Assert.Null(plot.XRange);
     }
 
+    /// <summary>Проверяемый сценарий: Ошибки ввода понятным текстом и диапазон не меняется.</summary>
     [AvaloniaFact]
     public void Ошибки_ввода_понятным_текстом_и_диапазон_не_меняется()
     {
@@ -107,6 +116,7 @@ public class AxisRangeTests
         Assert.Null(plot.YRange);
     }
 
+    /// <summary>Проверяемый сценарий: Щелчок по крайней подписи ввод и Enter меняют ось размер графика прежний.</summary>
     [AvaloniaFact]
     public void Щелчок_по_крайней_подписи_ввод_и_Enter_меняют_ось_размер_графика_прежний()
     {
@@ -135,6 +145,7 @@ public class AxisRangeTests
         Assert.Equal(sizeBefore, plot.Bounds.Size);
     }
 
+    /// <summary>Проверяемый сценарий: Esc закрывает поле без изменений.</summary>
     [AvaloniaFact]
     public void Esc_закрывает_поле_без_изменений()
     {

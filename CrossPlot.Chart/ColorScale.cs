@@ -57,6 +57,10 @@ public sealed class ColorScale
     /// <summary>Цвет для значения C.</summary>
     public Color ColorAt(double c)
     {
+        if (!double.IsFinite(c))
+            throw new ArgumentOutOfRangeException(nameof(c), "C должно быть конечным числом.");
+        if (c is < 0 or > 100)
+            c = 0;
         if (c <= _stops[0].Position)
             return _stops[0].Color;
         if (c >= _stops[^1].Position)

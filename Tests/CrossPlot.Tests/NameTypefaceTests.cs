@@ -9,6 +9,7 @@ public class NameTypefaceTests
     // Символ из области частного использования: его нет ни в одном обычном шрифте.
     private const string Missing = "";
 
+    /// <summary>Проверяемый сценарий: Если все символы есть в основном шрифте запасной не ищется.</summary>
     [Fact]
     public void Если_все_символы_есть_в_основном_шрифте_запасной_не_ищется()
     {
@@ -21,6 +22,7 @@ public class NameTypefaceTests
         Assert.False(asked);
     }
 
+    /// <summary>Проверяемый сценарий: Если символа нет берётся шрифт в котором он есть.</summary>
     [Fact]
     public void Если_символа_нет_берётся_шрифт_в_котором_он_есть()
     {
@@ -35,6 +37,7 @@ public class NameTypefaceTests
         Assert.Equal(0xE000, askedFor);
     }
 
+    /// <summary>Проверяемый сценарий: Если запасного шрифта нет остаётся основной.</summary>
     [Fact]
     public void Если_запасного_шрифта_нет_остаётся_основной()
     {
@@ -45,6 +48,7 @@ public class NameTypefaceTests
         Assert.Same(primary, result);
     }
 
+    /// <summary>Проверяемый сценарий: Для кириллического имени выбранный шрифт содержит кириллицу.</summary>
     [Fact]
     public void Для_кириллического_имени_выбранный_шрифт_содержит_кириллицу()
     {

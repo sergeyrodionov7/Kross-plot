@@ -1,139 +1,99 @@
-# CrossPlot.Chart — библиотека кросс-плота для Avalonia и ReactiveUI
+# CrossPlot.Chart
 
-Кросс-плот на 30 000 точек: точки X, Y с цветом по значению C (0…100), оси с масштабированием и зумом,
-выделение точек полигонами, асинхронное изменение набора точек с любого потока. Avalonia 12, .NET 10, ReactiveUI.
-
-| Что | Тип |
-| --- | --- |
-| Контрол графика | `CrossPlot` |
-| Реактивная модель графика — источник правды | `CrossPlotModel : ReactiveObject` |
-| Асинхронный вход точек | `CrossPlotModel.Connect(IObservable<PointChange>)` |
-| Изменение точек | `PointChange.Replace / Add / Update / Remove / Hide / Show` и варианты `*Key` для постоянного ключа точки |
-| Неизменяемый снимок | `CrossPlotModel.Snapshot` (`PointsSnapshot`: ключи и точки одного состояния) |
-| Отказ по изменению | `PointChangeRejected` (поток `CrossPlotModel.Rejected`) |
-| Точки в полигонах | `CrossPlotModel.PointsInPolygons` (`PointRef`: номер, X, Y, C, полигон) |
+Библиотека кросс-плота для Avalonia 12 и ReactiveUI 26 на .NET 10. Контрол рисует точки X/Y с цветом по C, оси, цветовую шкалу, зум и полигоны. Данные принадлежат приложению в открытом `ConcurrentDictionary<long, PlotPoint>`.
 
 ## Подключение
 
-Библиотека поставляется проектом в репозитории (пакета NuGet нет). В своём решении:
-
 ```xml
-<ProjectReference Include="..\CrossPlot.Chart\CrossPlot.Chart.csproj" />
+<ProjectReference Include="../CrossPlot.Chart/CrossPlot.Chart.csproj" />
 ```
 
-Зависимости библиотеки: Avalonia 12.1.5 и Avalonia.Skia, ReactiveUI.Avalonia 12.1.6 (ReactiveUI 26), System.Reactive 7.
-
-При запуске приложения включите ReactiveUI для Avalonia:
+Зависимости проекта — Avalonia 12.1.5, Avalonia.Skia, ReactiveUI.Avalonia 12.1.6 и System.Reactive 7.0.0. При запуске Avalonia включите ReactiveUI.
 
 ```csharp
-public static AppBuilder BuildAvaloniaApp() =>
-    AppBuilder.Configure<App>()
-        .UsePlatformDetect()
-        .UseReactiveUI(_ => { });   // using ReactiveUI.Avalonia;
+AppBuilder.Configure<App>()
+    .UsePlatformDetect()
+    .UseReactiveUI(_ => { });
 ```
 
-## Модель и контрол
+## Источник и публикация
 
-Модель представления держит `CrossPlotModel`, контрол привязывается к её свойствам. Контрол сам добавляет и удаляет
-полигоны, меняет диапазоны осей (зум, ввод крайней подписи) и названия осей — эти свойства двусторонние,
-изменения возвращаются в модель.
+`CrossPlotModel.Source` — открытый словарь приложения. Приложение может выполнять `TryAdd`, `TryUpdate` и `TryRemove` из разных потоков. Ключ остаётся постоянным после удаления соседних точек.
 
 ```csharp
-public sealed class ChartViewModel : ReactiveObject, IDisposable
+var chart = new CrossPlotModel(); // создать в UI-потоке
+chart.Source = new ConcurrentDictionary<long, PlotPoint>();
+var source = chart.Source;
+var generation = chart.SourceGeneration;
+
+await Task.Run(() =>
 {
-    public CrossPlotModel Chart { get; } = new();
-
-    public ChartViewModel()
-    {
-        Chart.Points = [new PlotPoint(1, 2, 10), new PlotPoint(3, 4, 90)];
-        // Любое свойство модели — поток: WhenAnyValue, без своих мостов.
-        Chart.WhenAnyValue(x => x.PointsInPolygons).Subscribe(rows => Selected = rows.Count);
-    }
-
-    public int Selected { get; private set; }
-
-    public void Dispose() => Chart.Dispose();
-}
+    source.TryAdd(10, new PlotPoint(1, 2, 30));
+    source.TryAdd(20, new PlotPoint(3, 4, 90));
+    chart.NotifyChanged(generation, hiddenKeys: [10]);
+});
 ```
+
+`NotifyChanged` синхронно копирует данные и скрытые ключи. Затем готовый неизменяемый `PlotFrame` публикуется через UI-планировщик модели. Последующие изменения словаря не меняют этот кадр. На контроль передаётся одна привязка.
 
 ```xml
-<Window xmlns:chart="using:CrossPlot.Chart" …>
-  <chart:CrossPlot Points="{Binding Chart.Points}" HiddenPoints="{Binding Chart.HiddenPoints}"
-                   Polygons="{Binding Chart.Polygons}" PolygonColor="{Binding Chart.PolygonColor}"
-                   XRange="{Binding Chart.XRange}" YRange="{Binding Chart.YRange}"
-                   XTitle="{Binding Chart.XTitle}" YTitle="{Binding Chart.YTitle}"
-                   Mode="{Binding Chart.Mode}" ColorScale="{Binding Chart.ColorScale}" />
-</Window>
+<chart:CrossPlot Frame="{Binding Chart.Frame}"
+                 XRange="{Binding Chart.XRange}" YRange="{Binding Chart.YRange}"
+                 XTitle="{Binding Chart.XTitle}" YTitle="{Binding Chart.YTitle}"
+                 Mode="{Binding Chart.Mode}" Polygons="{Binding Chart.Polygons}"
+                 PolygonColor="{Binding Chart.PolygonColor}"
+                 ColorScale="{Binding Chart.ColorScale}" />
 ```
 
-| Свойство модели | Что значит |
-| --- | --- |
-| `Points` | точки; C — от 0 до 100 |
-| `HiddenPoints` | номера точек (с 0), которые сейчас не рисуются |
-| `Polygons` | готовые полигоны (не пересекаются и не вкладываются) |
-| `XRange`, `YRange` | диапазоны осей; `null` — подобрать по данным; `ResetAxes()` — вернуть подбор |
-| `XTitle`, `YTitle` | названия осей |
-| `Mode` | что делает мышь: `Normal`, `Zoom` (прямоугольник), `Polygon` (рисование полигона) |
-| `PolygonColor` | цвет следующего полигона |
-| `ColorScale` | шкала цвета по C (по умолчанию радуга) |
-| `PointsInPolygons` | только чтение: точки внутри полигонов; без полигонов — все точки. Считается в фоне, с затишьем 50 мс |
+`PlotFrame.Snapshot` содержит ключи по возрастанию и соответствующие координаты. `HiddenIndices` относится к этому же снимку. `Generation` и `Version` защищают публикацию от запоздавших результатов. Модель предоставляет `Points` как доступное только для чтения представление опубликованного кадра.
 
-Свойства модели меняйте из UI-потока. Из других потоков точки подаются через `Connect`.
+Заменяйте `Source` из UI-потока. Каждая замена увеличивает `SourceGeneration`. Работы запоминают словарь и поколение до старта. Уведомления старого поколения игнорируются. После `Dispose` ожидающие публикации игнорируются.
 
-## Асинхронный вход точек
+## Целые пакеты в UI
 
-Источник — любой `IObservable<PointChange>`: расчёт, прибор, сеть. Подавать изменения можно с любого потока.
+Потокобезопасность словаря относится к отдельным операциям. Приложение согласует запись пакета и получение кадра. В примере приложения это делает `Services/PointDataSet`.
 
 ```csharp
-IObservable<PointChange> changes = device.Readings          // поток из фонового потока
-    .Select(r => (PointChange)new PointChange.Update(r.Index, new PlotPoint(r.X, r.Y, r.C)));
-
-IDisposable connection = viewModel.Chart.Connect(changes);   // вызывать из UI-потока
-viewModel.Chart.Rejected.Subscribe(r => log.Warn($"Изменение отклонено: {r.Reason}"));
-
-// …
-connection.Dispose();   // отключить этот источник: его ожидающие изменения отбрасываются
+data.PublicationGate.EnterReadLock();
+try
+{
+    // Несколько писателей могут одновременно входить в эту секцию.
+    data.Points.TryUpdate(key, newPoint.Normalize(), previousPoint);
+}
+finally
+{
+    data.PublicationGate.ExitReadLock();
+}
+data.Publish();
 ```
 
-Как это работает:
+`Publish` получает исключительную секцию `EnterWriteLock` и вызывает `NotifyChanged`. Все начатые пакеты заканчивают запись до копирования. Между освобождением разделяемой секции и получением исключительной секции блокировка не удерживается. Скрипты и `await` выполняются вне секций.
 
-- несколько источников могут быть подключены одновременно; их изменения объединяются и применяются пачкой в UI-потоке
-  раз в кадр (16 мс): одна копия массива точек, одно уведомление, одна перерисовка;
-- порядок внутри каждого источника сохраняется. Между одновременными источниками общий порядок равен порядку поступления
-  в очередь; источники не блокируют UI-поток;
-- номера точек — с 0, на момент применения изменения; `Remove` сдвигает номера следующих точек (и скрытых тоже);
-- `PointKeys` — постоянные ключи точек: после удаления соседней точки ключи оставшихся не меняются. Используйте
-  `UpdateKey`, `RemoveKey`, `HideKey` и `ShowKey`, когда работа выполняется асинхронно и номер может устареть;
-- `Snapshot` — неизменяемая пара списков «ключи + точки», опубликованная для фонового чтения. После изменения модели
-  появляется новый снимок; ранее полученный остаётся прежним;
-- `Replace` заменяет весь набор и показывает скрытые точки — изменения до него в той же пачке не действуют;
-- неверное изменение (номера нет, C вне 0…100, X/Y/C не число) не применяется и уходит в `Rejected` с причиной,
-  остальные применяются;
-- отключение закрывает только выбранный источник; уже поставленные в очередь изменения этого источника не применятся,
-  остальные подключения продолжают работать;
-- ошибка источника уходит в `Rejected` (`Change` = `null`) и закрывает только это подключение; применённые изменения остаются;
-- источник, завершившийся штатно, закрывается после применения всех изменений, отправленных до завершения.
+Фоновые работы могут читать промежуточное состояние пакета. График и панель используют опубликованные снимки. Приложение отвечает за выдачу ключей, ёмкость, нормализацию, остановку работ и освобождение ресурсов после их завершения. Запись в открытый словарь в обход протокола публикации снимает гарантию целого пакета в UI.
 
-Часы кадров и UI-поток можно подменить (`new CrossPlotModel(pointsService, uiScheduler, frameScheduler)`):
-в тестах — `TestScheduler` из Microsoft.Reactive.Testing, тогда кадры отсчитываются без настоящего ожидания.
+Смена API заменяет прежний `Connect(IObservable<PointChange>)`. Типы `PointChange` и `PointChangeRejected` удалены. Потоковые источники теперь записывают данные в словарь и явно уведомляют модель.
 
-## Производительность
+## Значения точек
 
-30 000 точек рисуются одним вызовом Skia `DrawAtlas`. Замер в настоящем окне (Windows, Release, приложение-пример
-с ключом `--нагрузка`): 30 000 точек и 1000 изменений в секунду через `Connect` — около 42 кадров графика в секунду,
-изменения не теряются. `CrossPlot.RenderedFrames` — счётчик нарисованных кадров для своих замеров.
+`PlotPoint.Normalize()` сохраняет X/Y и возвращает C к нулю, если конечное значение выходит за диапазон 0–100. Значения 0 и 100 сохраняются. NaN и бесконечность вызывают ошибку. Нормализация применяется приложением перед записью, а модель повторно проверяет снимок перед публикацией. `ColorScale.ColorAt` также возвращает цвет нуля для конечного C вне диапазона.
 
-## Системы
+## Полигоны и панель
 
-- **Windows** — запуск и замеры проверены.
-- **Linux** — сборка и все тесты проходят в CI (Ubuntu); путей и API, завязанных на Windows, нет; имена полигонов
-  рисуются шрифтом с кириллицей, даже если системный шрифт без неё. Ручная проверка в окне — позже.
-- **macOS** — собирается, не проверяется.
+Разные контуры могут пересекаться, касаться и полностью вкладываться. Точка на границе считается внутри. Один контур должен иметь минимум три вершины, ненулевую площадь и не пересекать себя.
 
-## Если пишете на ReactiveUI 26 впервые
+Контрол проверяет уникальность цвета при замыкании, затем предлагает свободный цвет следующего полигона. Правый щелчок выбирает последний созданный контур под указателем. Его можно удалить также из панели приложения.
 
-- Команды возвращают `RxVoid` (а не `Unit` из Rx.NET): `ReactiveCommand<RxVoid, RxVoid>`.
-- Не подключайте пространство имён `ReactiveUI.Primitives` целиком: в нём свои `Select`, `Where`, `Subscribe`, `Switch`,
-  и вызовы Rx.NET становятся неоднозначными. Нужен только тип — псевдоним `using RxVoid = ReactiveUI.Primitives.RxVoid;`.
-- `command.Execute()` — холодный поток: команда выполнится, только когда на него подпишутся (`await command.Execute()`).
-- Планировщики ReactiveUI — свои (`ISequencer`); время в своих конвейерах (Throttle, Buffer) ведите на Rx.NET с `IScheduler`.
+`PointsInPolygons` содержит одну строку на ключ. Поле `Polygon` перечисляет имена через запятую в порядке создания. Точки вне всех контуров отсутствуют. Если полигонов нет, возвращаются все точки. Фоновый расчёт использует снимок кадра, устаревшие результаты отбрасываются при смене точек или полигонов.
+
+## Остальные свойства
+
+| Свойство | Поведение |
+| --- | --- |
+| `XRange`, `YRange` | `null` подбирает диапазон по данным, явное значение фиксирует ось |
+| `ResetAxes()` | Возвращает автоматический подбор обеих осей |
+| `XTitle`, `YTitle` | Изменяемые названия осей |
+| `Mode` | Normal, Zoom или Polygon |
+| `PolygonColor` | Цвет нового контура |
+| `ColorScale` | Градиент с 1–10 редактируемыми опорами |
+
+Время и UI-планировщик внедряются в модель и сервисы. `TestScheduler` позволяет проверять порядок событий, а Avalonia.Headless — реальную привязку и рендер. Контрол сохраняет возможность статически рисовать список через `Points`; приложение использует `Frame`.

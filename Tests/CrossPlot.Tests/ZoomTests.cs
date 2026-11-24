@@ -37,6 +37,7 @@ public class ZoomTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Проверяемый сценарий: Выделенный прямоугольник становится диапазонами обеих осей размер прежний.</summary>
     [AvaloniaFact]
     public void Выделенный_прямоугольник_становится_диапазонами_обеих_осей_размер_прежний()
     {
@@ -52,6 +53,7 @@ public class ZoomTests
         Assert.Equal(size, plot.Bounds.Size);
     }
 
+    /// <summary>Проверяемый сценарий: Протяжка в обратную сторону даёт тот же диапазон.</summary>
     [AvaloniaFact]
     public void Протяжка_в_обратную_сторону_даёт_тот_же_диапазон()
     {
@@ -63,6 +65,7 @@ public class ZoomTests
         Assert.Equal(8, plot.YRange!.Value.Max, 6);
     }
 
+    /// <summary>Проверяемый сценарий: Случайный щелчок не меняет оси.</summary>
     [AvaloniaFact]
     public void Случайный_щелчок_не_меняет_оси()
     {
@@ -75,6 +78,7 @@ public class ZoomTests
         Assert.Null(plot.YRange);
     }
 
+    /// <summary>Проверяемый сценарий: Esc во время протяжки отменяет зум.</summary>
     [AvaloniaFact]
     public void Esc_во_время_протяжки_отменяет_зум()
     {
@@ -91,6 +95,7 @@ public class ZoomTests
         Assert.Null(plot.XRange);
     }
 
+    /// <summary>Проверяемый сценарий: В обычном режиме протяжка ничего не масштабирует.</summary>
     [AvaloniaFact]
     public void В_обычном_режиме_протяжка_ничего_не_масштабирует()
     {
@@ -101,6 +106,7 @@ public class ZoomTests
         Assert.Null(plot.XRange);
     }
 
+    /// <summary>Проверяемый сценарий: Сброс масштаба возвращает оси к данным.</summary>
     [Fact]
     public async Task Сброс_масштаба_возвращает_оси_к_данным()
     {

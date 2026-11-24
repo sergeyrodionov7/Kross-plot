@@ -11,6 +11,7 @@ public class ColorScaleTests
 
     private static readonly ColorScale RedToBlue = new([new ColorStop(0, Red), new ColorStop(100, Blue)]);
 
+    /// <summary>Проверяемый сценарий: Эталонный пример смесь красного и синего.</summary>
     [Theory]
     [InlineData(40, "#990066")]   // эталонный пример этапа 2
     [InlineData(100, "#0000FF")]
@@ -21,6 +22,7 @@ public class ColorScaleTests
         Assert.Equal(Color.Parse(expected), RedToBlue.ColorAt(c));
     }
 
+    /// <summary>Проверяемый сценарий: Одна опора сплошной цвет.</summary>
     [Fact]
     public void Одна_опора_сплошной_цвет()
     {
@@ -30,6 +32,7 @@ public class ColorScaleTests
         Assert.Equal(Red, scale.ColorAt(100));
     }
 
+    /// <summary>Проверяемый сценарий: Левее первой и правее последней опоры их цвет.</summary>
     [Fact]
     public void Левее_первой_и_правее_последней_опоры_их_цвет()
     {
@@ -39,6 +42,7 @@ public class ColorScaleTests
         Assert.Equal(Blue, scale.ColorAt(95));
     }
 
+    /// <summary>Проверяемый сценарий: Опоры сортируются по значению.</summary>
     [Fact]
     public void Опоры_сортируются_по_значению()
     {
@@ -48,6 +52,7 @@ public class ColorScaleTests
         Assert.Equal(Color.Parse("#990066"), scale.ColorAt(40));
     }
 
+    /// <summary>Проверяемый сценарий: Радуга по умолчанию 7 опор от красного до фиолетового.</summary>
     [Fact]
     public void Радуга_по_умолчанию_7_опор_от_красного_до_фиолетового()
     {
@@ -59,6 +64,7 @@ public class ColorScaleTests
         Assert.Equal(Color.Parse("#00C000"), rainbow.ColorAt(50));
     }
 
+    /// <summary>Проверяемый сценарий: Больше 10 опор нельзя.</summary>
     [Fact]
     public void Больше_10_опор_нельзя()
     {
@@ -67,12 +73,14 @@ public class ColorScaleTests
         Assert.Throws<ArgumentException>(() => new ColorScale(stops));
     }
 
+    /// <summary>Проверяемый сценарий: Без опор нельзя.</summary>
     [Fact]
     public void Без_опор_нельзя()
     {
         Assert.Throws<ArgumentException>(() => new ColorScale([]));
     }
 
+    /// <summary>Проверяемый сценарий: Опора вне 0 100 нельзя.</summary>
     [Fact]
     public void Опора_вне_0_100_нельзя()
     {
@@ -95,6 +103,7 @@ public class ColorScaleTests
         Assert.Equal(2, RedToBlue.Stops.Count); // исходная шкала не меняется
     }
 
+    /// <summary>Проверяемый сценарий: Одиннадцатую опору добавить нельзя.</summary>
     [Fact]
     public void Одиннадцатую_опору_добавить_нельзя()
     {
@@ -104,6 +113,7 @@ public class ColorScaleTests
         Assert.Throws<InvalidOperationException>(() => full.WithAdded(new ColorStop(55, Blue)));
     }
 
+    /// <summary>Проверяемый сценарий: Сдвиг опоры за соседку меняет порядок и обрезается до 0 100.</summary>
     [Fact]
     public void Сдвиг_опоры_за_соседку_меняет_порядок_и_обрезается_до_0_100()
     {
@@ -117,6 +127,7 @@ public class ColorScaleTests
         Assert.Equal(0, back.Stops[0].Position);
     }
 
+    /// <summary>Проверяемый сценарий: Перекраска опоры.</summary>
     [Fact]
     public void Перекраска_опоры()
     {
@@ -128,6 +139,7 @@ public class ColorScaleTests
         Assert.Equal(Red, scale.ColorAt(0));
     }
 
+    /// <summary>Проверяемый сценарий: Удаление опоры и запрет удалить последнюю.</summary>
     [Fact]
     public void Удаление_опоры_и_запрет_удалить_последнюю()
     {

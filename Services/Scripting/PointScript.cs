@@ -139,9 +139,7 @@ public sealed class PointScript
 
         if (!double.IsFinite(result.X) || !double.IsFinite(result.Y) || !double.IsFinite(result.C))
             throw new ScriptStepException("Скрипт вернул не число (NaN или бесконечность)");
-        if (result.C is < 0 or > 100)
-            throw new ScriptStepException($"Скрипт вернул C = {result.C}, а C должно быть от 0 до 100");
-        return result;
+        return result.Normalize();
     }
 
     /// <summary>

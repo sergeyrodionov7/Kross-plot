@@ -74,7 +74,7 @@ public partial class CrossPlot
         if (!AxisRange.TryParseValue(text, out var value))
             return "Введите число, например 12,5";
 
-        var (shownX, shownY) = AxesFor(Points ?? [], XRange, YRange);
+        var (shownX, shownY) = AxesFor(DisplayPoints, XRange, YRange);
         var isX = end is AxisEnd.XMin or AxisEnd.XMax;
         var shown = isX ? shownX : shownY;
         var (min, max) = end is AxisEnd.XMin or AxisEnd.YMin ? (value, shown.Max) : (shown.Min, value);
@@ -99,12 +99,14 @@ public partial class CrossPlot
         if (xLabels.Length < 2 || yLabels.Length < 2)
             return;
 
+        // Возвращает экранный прямоугольник подписи X для обработки щелчка по ней.
         Rect XArea((double Value, FormattedText Text) label)
         {
             var x = map.ToScreenX(label.Value);
             return new Rect(x - label.Text.Width / 2, plot.Bottom + TickLength + LabelGap, label.Text.Width, label.Text.Height);
         }
 
+        // Возвращает экранный прямоугольник подписи Y с учётом её ширины и положения деления.
         Rect YArea((double Value, FormattedText Text) label)
         {
             var y = map.ToScreenY(label.Value);

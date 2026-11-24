@@ -21,6 +21,19 @@ namespace CrossPlot.Chart;
 /// </summary>
 public partial class CrossPlot : Control
 {
+    /// <summary>Точки и скрытие одного состояния. При наличии кадра он используется для отрисовки.</summary>
+    public static readonly StyledProperty<PlotFrame?> FrameProperty =
+        AvaloniaProperty.Register<CrossPlot, PlotFrame?>(nameof(Frame));
+
+    /// <summary>Согласованный кадр, опубликованный моделью источника.</summary>
+    public PlotFrame? Frame
+    {
+        get => GetValue(FrameProperty);
+        set => SetValue(FrameProperty, value);
+    }
+
+    private IReadOnlyList<PlotPoint> DisplayPoints => Frame?.Snapshot.Points ?? Points ?? [];
+
     /// <summary>Точки графика; C — от 0 до 100.</summary>
     public static readonly StyledProperty<IReadOnlyList<PlotPoint>?> PointsProperty =
         AvaloniaProperty.Register<CrossPlot, IReadOnlyList<PlotPoint>?>(nameof(Points));
@@ -84,7 +97,7 @@ public partial class CrossPlot : Control
     static CrossPlot()
     {
         AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty, XRangeProperty, YRangeProperty,
-            PolygonsProperty, PolygonColorProperty, XTitleProperty, YTitleProperty, HiddenPointsProperty);
+            PolygonsProperty, PolygonColorProperty, XTitleProperty, YTitleProperty, HiddenPointsProperty, FrameProperty);
         // Щелчок по графику забирает фокус: так до контрола доходит Esc (отменить выделение зума).
         FocusableProperty.OverrideDefaultValue<CrossPlot>(true);
     }
@@ -148,7 +161,7 @@ public partial class CrossPlot : Control
         if (Background is { } background)
             context.FillRectangle(background, bounds);
 
-        var points = Points ?? [];
+        var points = DisplayPoints;
         var (xAxis, yAxis) = AxesFor(points, XRange, YRange);
         var xLabels = Labels(xAxis);
         var yLabels = Labels(yAxis);
@@ -356,7 +369,7 @@ public partial class CrossPlot : Control
     /// </summary>
     private PointsCache CacheFor(IReadOnlyList<PlotPoint> points, ColorScale scale)
     {
-        var hidden = HiddenPoints;
+        var hidden = Frame?.HiddenIndices ?? HiddenPoints;
         if (_cache is { } cache && ReferenceEquals(cache.Source, points) && ReferenceEquals(cache.Scale, scale)
             && ReferenceEquals(cache.Hidden, hidden))
             return cache;

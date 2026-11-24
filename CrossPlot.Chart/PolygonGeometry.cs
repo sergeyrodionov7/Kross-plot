@@ -5,8 +5,8 @@ namespace CrossPlot.Chart;
 
 /// <summary>
 /// Геометрия полигонов (T9, US-4, сценарии 1 и 2, требование Н6). Только чистые функции, без интерфейса.
-/// Правила задачи: точка на границе полигона считается внутри; полигоны не пересекаются, не касаются
-/// и не вкладываются друг в друга; полигон без самопересечений и не меньше чем из 3 вершин.
+/// Точка на границе считается внутри. Разные полигоны могут пересекаться и вкладываться.
+/// Каждый отдельный полигон имеет не меньше трёх вершин и не пересекает себя.
 /// Проверки возвращают текст причины для пользователя или null, если всё в порядке.
 /// </summary>
 public static class PolygonGeometry
@@ -56,19 +56,10 @@ public static class PolygonGeometry
 
     /// <summary>
     /// Можно ли добавить вершину <paramref name="next"/> к недорисованному полигону <paramref name="draft"/>.
-    /// Новая вершина и новое ребро (от последней вершины к новой) не должны трогать готовые полигоны
-    /// и уже нарисованные рёбра этого же полигона.
+    /// Новое ребро не должно пересекать уже нарисованные рёбра этого же полигона.
     /// </summary>
-    public static string? CheckNewVertex(IReadOnlyList<Vertex> draft, Vertex next, IReadOnlyList<PlotPolygon> others)
+    public static string? CheckNewVertex(IReadOnlyList<Vertex> draft, Vertex next)
     {
-        foreach (var other in others)
-        {
-            if (OnBoundary(other.Vertices, next))
-                return $"Вершина касается полигона {other.Name}";
-            if (StrictlyInside(other.Vertices, next))
-                return $"Вершина внутри полигона {other.Name}";
-        }
-
         foreach (var v in draft)
         {
             if (Same(v, next))
@@ -79,8 +70,6 @@ public static class PolygonGeometry
             return null;
 
         var last = draft[^1];
-        if (EdgeAgainstOthers(last, next, others) is { } reason)
-            return reason;
 
         // Свои рёбра: все, кроме последнего (оно сходится с новым в вершине last — это законно, если не идёт назад по той же прямой).
         for (var i = 0; i + 1 < draft.Count; i++)
@@ -97,19 +86,25 @@ public static class PolygonGeometry
 
     /// <summary>
     /// Можно ли замкнуть полигон: хватает вершин, у него есть площадь, замыкающее ребро (последняя → первая вершина)
-    /// никого не задевает и внутри нового полигона не оказался готовый полигон.
+    /// не пересекает собственные рёбра.
     /// </summary>
-    public static string? CheckClose(IReadOnlyList<Vertex> draft, IReadOnlyList<PlotPolygon> others)
+    public static string? CheckClose(IReadOnlyList<Vertex> draft)
     {
         if (draft.Count < MinVertices)
             return $"Нужно не меньше {MinVertices} вершин";
         if (AllOnOneLine(draft))
             return "Вершины лежат на одной прямой — у полигона нет площади";
 
+        var prefix = new List<Vertex>();
+        foreach (var vertex in draft)
+        {
+            if (CheckNewVertex(prefix, vertex) is { } error)
+                return error;
+            prefix.Add(vertex);
+        }
+
         var first = draft[0];
         var last = draft[^1];
-        if (EdgeAgainstOthers(last, first, others) is { } reason)
-            return reason;
 
         // Замыкающее ребро сходится в вершинах с первым и последним рёбрами — их проверяем только на наложение.
         for (var i = 0; i + 1 < draft.Count; i++)
@@ -125,11 +120,6 @@ public static class PolygonGeometry
                 return "Замыкающее ребро пересекает сам полигон";
         }
 
-        foreach (var other in others)
-        {
-            if (StrictlyInside(draft, other.Vertices[0]))
-                return $"Полигон {other.Name} оказался бы внутри нового";
-        }
         return null;
     }
 
@@ -148,26 +138,6 @@ public static class PolygonGeometry
             (d3 == 0 && OnSegment(a1, a2, b1, eps)) || (d4 == 0 && OnSegment(a1, a2, b2, eps)))
             return SegmentRelation.Touch;
         return SegmentRelation.Apart;
-    }
-
-    /// <summary>Проверяет новое ребро против рёбер готовых полигонов: null — не задевает, иначе причина («пересекает» или «касается»).</summary>
-    private static string? EdgeAgainstOthers(Vertex from, Vertex to, IReadOnlyList<PlotPolygon> others)
-    {
-        foreach (var other in others)
-        {
-            var vs = other.Vertices;
-            for (var i = 0; i < vs.Count; i++)
-            {
-                switch (Relate(from, to, vs[i], vs[(i + 1) % vs.Count]))
-                {
-                    case SegmentRelation.Cross:
-                        return $"Ребро пересекает полигон {other.Name}";
-                    case SegmentRelation.Touch:
-                        return $"Ребро касается полигона {other.Name}";
-                }
-            }
-        }
-        return null;
     }
 
     /// <summary>

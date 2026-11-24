@@ -64,10 +64,7 @@ public static class CsvPointReader
         var x = ParseNumber(parts[0], 0, lineNo);
         var y = ParseNumber(parts[1], 1, lineNo);
         var c = ParseNumber(parts[2], 2, lineNo);
-        if (c is < 0 or > 100)
-            throw new CsvFormatException($"Строка {lineNo}: C должно быть от 0 до 100, а указано {c.ToString(CultureInfo.InvariantCulture)}.", lineNo);
-
-        return new PlotPoint(x, y, c);
+        return new PlotPoint(x, y, c).Normalize();
     }
 
     /// <summary>Разбирает одно число; принимает и точку, и запятую. Не число, NaN или бесконечность — ошибка с номером строки и столбцом.</summary>

@@ -5,6 +5,7 @@ namespace CrossPlot.Tests;
 /// <summary>Проверки делений оси (задача T3, история US-1, сценарий 1).</summary>
 public class NiceAxisTests
 {
+    /// <summary>Проверяемый сценарий: Пример из таблицы краёв X от 0 до 47 3.</summary>
     [Fact]
     public void Пример_из_таблицы_краёв_X_от_0_до_47_3()
     {
@@ -15,6 +16,7 @@ public class NiceAxisTests
         Assert.Equal(0, axis.Decimals);
     }
 
+    /// <summary>Проверяемый сценарий: Пример из таблицы краёв Y от минус 1 до 2.</summary>
     [Fact]
     public void Пример_из_таблицы_краёв_Y_от_минус_1_до_2()
     {
@@ -25,6 +27,7 @@ public class NiceAxisTests
         Assert.Equal(1, axis.Decimals);
     }
 
+    /// <summary>Проверяемый сценарий: Шаг ближайший из ряда 1 2 5.</summary>
     [Theory]
     [InlineData(9.46, 10)]
     [InlineData(0.6, 0.5)]
@@ -37,6 +40,7 @@ public class NiceAxisTests
         Assert.Equal(expected, NiceAxis.NiceStep(raw), 12);
     }
 
+    /// <summary>Проверяемый сценарий: Ось накрывает данные целиком.</summary>
     [Fact]
     public void Ось_накрывает_данные_целиком()
     {
@@ -47,6 +51,7 @@ public class NiceAxisTests
         Assert.Equal([-5, 0, 5, 10, 15], axis.Ticks());
     }
 
+    /// <summary>Проверяемый сценарий: Все значения одинаковые ось не схлопывается.</summary>
     [Fact]
     public void Все_значения_одинаковые_ось_не_схлопывается()
     {
@@ -56,6 +61,7 @@ public class NiceAxisTests
         Assert.InRange(7, axis.Min, axis.Max);
     }
 
+    /// <summary>Проверяемый сценарий: Ноль без минуса и без хвостов.</summary>
     [Fact]
     public void Ноль_без_минуса_и_без_хвостов()
     {

@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CrossPlot.ViewModels"
         xmlns:chart="using:CrossPlot.Chart"
@@ -59,16 +59,8 @@
             </Button>
         </StackPanel>
 
-        <!-- Три одновременные работы над точками (ТЗ v3, US-9): у каждой своя задержка и своя кнопка «старт/Стоп». -->
-        <WrapPanel DockPanel.Dock="Top" Margin="12,0,12,4" ItemSpacing="8" LineSpacing="4">
-            <WrapPanel.Styles>
-                <Style Selector="TextBlock">
-                    <Setter Property="VerticalAlignment" Value="Center" />
-                </Style>
-                <Style Selector="TextBox">
-                    <Setter Property="MinWidth" Value="56" />
-                </Style>
-            </WrapPanel.Styles>
+        <StackPanel DockPanel.Dock="Top" Margin="12,0,12,4" Spacing="8">
+            <WrapPanel ItemSpacing="8" LineSpacing="4">
             <Button Content="Скрипт C#…" ToolTip.Tip="Функция пересчёта одной точки">
                 <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedLeft">
@@ -84,34 +76,54 @@
                     </Flyout>
                 </Button.Flyout>
             </Button>
-            <Button Content="{Binding RecalcSlot.ButtonText}" Command="{Binding RecalculateCommand}" MinWidth="110"
-                    ToolTip.Tip="Пересчитать точки скриптом по одной, по кругу; точка исчезает, пока считается. Пока идёт — кнопка «Стоп»" />
-            <TextBox Text="{Binding RecalcSlot.DelayMs}" ToolTip.Tip="Задержка «Пересчитать» между точками, мс" />
-            <TextBlock Text="мс" />
-            <Border Width="1" Background="#C8C8C8" Margin="4,2" />
-            <Button Content="{Binding AddSlot.ButtonText}" Command="{Binding AddCommand}" MinWidth="90"
-                    ToolTip.Tip="Добавить случайные точки в диапазонах X и Y (C — от 0 до 100), по одной. Пока идёт — кнопка «Стоп»" />
-            <TextBox Text="{Binding AddCount}" ToolTip.Tip="Сколько точек добавить" />
-            <TextBlock Text="шт., X" />
-            <TextBox Text="{Binding AddXFrom}" />
-            <TextBlock Text="…" />
-            <TextBox Text="{Binding AddXTo}" />
-            <TextBlock Text="Y" />
-            <TextBox Text="{Binding AddYFrom}" />
-            <TextBlock Text="…" />
-            <TextBox Text="{Binding AddYTo}" />
-            <TextBox Text="{Binding AddSlot.DelayMs}" ToolTip.Tip="Задержка «Добавить» между точками, мс" />
-            <TextBlock Text="мс" />
-            <Border Width="1" Background="#C8C8C8" Margin="4,2" />
-            <Button Content="{Binding RemoveSlot.ButtonText}" Command="{Binding RemoveCommand}" MinWidth="90"
-                    ToolTip.Tip="Удалить случайные точки по одной. Пока идёт — кнопка «Стоп»" />
-            <TextBox Text="{Binding RemoveCount}" ToolTip.Tip="Сколько точек удалить" />
-            <TextBlock Text="шт." />
-            <TextBox Text="{Binding RemoveSlot.DelayMs}" ToolTip.Tip="Задержка «Удалить» между точками, мс" />
-            <TextBlock Text="мс" />
-            <Border Width="1" Background="#C8C8C8" Margin="4,2" />
-            <Button Content="Стоп всё" Command="{Binding StopCommand}" ToolTip.Tip="Остановить все три работы" />
-        </WrapPanel>
+                <Button Content="Стоп всё" Command="{Binding StopCommand}" />
+            </WrapPanel>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Spacing="4">
+                    <Button Content="{Binding RecalcSlot.ButtonText}" Command="{Binding RecalculateCommand}" HorizontalAlignment="Stretch" />
+                    <Expander Header="Параметры" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Количество пакетов N" />
+                            <TextBox Text="{Binding RecalcSlot.BatchCount}" />
+                            <TextBlock Text="Точек в пакете M" />
+                            <TextBox Text="{Binding RecalcSlot.BatchSize}" />
+                            <TextBlock Text="Задержка между пакетами, мс" />
+                            <TextBox Text="{Binding RecalcSlot.DelayMs}" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <Button Content="{Binding AddSlot.ButtonText}" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" />
+                    <Expander Header="Параметры" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Количество пакетов N" />
+                            <TextBox Text="{Binding AddSlot.BatchCount}" />
+                            <TextBlock Text="Точек в пакете M" />
+                            <TextBox Text="{Binding AddSlot.BatchSize}" />
+                            <TextBlock Text="Задержка между пакетами, мс" />
+                            <TextBox Text="{Binding AddSlot.DelayMs}" />
+                            <TextBlock Text="X от" /><TextBox Text="{Binding AddXFrom}" />
+                            <TextBlock Text="X до" /><TextBox Text="{Binding AddXTo}" />
+                            <TextBlock Text="Y от" /><TextBox Text="{Binding AddYFrom}" />
+                            <TextBlock Text="Y до" /><TextBox Text="{Binding AddYTo}" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4">
+                    <Button Content="{Binding RemoveSlot.ButtonText}" Command="{Binding RemoveCommand}" HorizontalAlignment="Stretch" />
+                    <Expander Header="Параметры" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Количество пакетов N" />
+                            <TextBox Text="{Binding RemoveSlot.BatchCount}" />
+                            <TextBlock Text="Точек в пакете M" />
+                            <TextBox Text="{Binding RemoveSlot.BatchSize}" />
+                            <TextBlock Text="Задержка между пакетами, мс" />
+                            <TextBox Text="{Binding RemoveSlot.DelayMs}" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
 
         <!-- Строка состояния: что происходит сейчас и ошибки. -->
         <Border DockPanel.Dock="Bottom" Padding="12,4" BorderBrush="#C8C8C8" BorderThickness="0,1,0,0">
@@ -198,7 +210,7 @@
                                 <TextBlock Grid.Column="1" Margin="4,0" Text="{Binding X, StringFormat={}{0:G6}}" />
                                 <TextBlock Grid.Column="2" Margin="4,0" Text="{Binding Y, StringFormat={}{0:G6}}" />
                                 <TextBlock Grid.Column="3" Margin="4,0" Text="{Binding C, StringFormat={}{0:G4}}" />
-                                <TextBlock Grid.Column="4" Margin="4,0" Text="{Binding Polygon}" />
+                                <TextBlock Grid.Column="4" Margin="4,0" Text="{Binding Polygon}" TextWrapping="Wrap" />
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -207,11 +219,11 @@
         </Border>
 
         <Border Margin="12" BorderBrush="#C8C8C8" BorderThickness="1">
-            <!-- Все свойства графика — из модели библиотеки CrossPlotModel (ADR-2): она источник правды. -->
-            <chart:CrossPlot Points="{Binding Chart.Points}" XRange="{Binding Chart.XRange}" YRange="{Binding Chart.YRange}"
+            <!-- Опубликованный кадр относится к одной версии открытого словаря приложения. -->
+            <chart:CrossPlot Frame="{Binding Chart.Frame}" XRange="{Binding Chart.XRange}" YRange="{Binding Chart.YRange}"
                              Mode="{Binding Chart.Mode}" Polygons="{Binding Chart.Polygons}" PolygonColor="{Binding Chart.PolygonColor}"
                              XTitle="{Binding Chart.XTitle}" YTitle="{Binding Chart.YTitle}"
-                             HiddenPoints="{Binding Chart.HiddenPoints}" ColorScale="{Binding Chart.ColorScale}" />
+                             ColorScale="{Binding Chart.ColorScale}" />
         </Border>
     </DockPanel>
 

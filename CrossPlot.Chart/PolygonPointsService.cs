@@ -6,11 +6,11 @@ using System.Reactive.Linq;
 namespace CrossPlot.Chart;
 
 /// <summary>
-/// Строка правой панели: номер точки, её X, Y, C и имя полигона, в котором она лежит.
+/// Строка правой панели: номер точки, её X, Y, C и имена всех содержащих её полигонов через запятую.
 /// Номер — постоянный ключ точки + 1 (ТЗ v3, В-33): после удалений в нумерации остаются дыры,
 /// зато номер точки не меняется, пока она есть. Для только что загруженного файла номер совпадает со строкой файла.
 /// </summary>
-public sealed record PointRef(int Number, double X, double Y, double C, string Polygon);
+public sealed record PointRef(long Number, double X, double Y, double C, string Polygon);
 
 /// <summary>
 /// Список точек для правой панели (T11, US-4, сценарии 1, 3, 4). Это Rx-сервис: модель представления только подписывается.
@@ -64,7 +64,7 @@ public sealed class PolygonPointsService(IScheduler? throttleScheduler = null, I
     public static IReadOnlyList<PointRef> Compute(IReadOnlyList<PlotPoint> points, IReadOnlyList<PlotPolygon> polygons) =>
         Compute(PointsSnapshot.FromPoints(points), polygons);
 
-    /// <summary>Сам расчёт — чистая функция, её удобно проверять отдельно.</summary>
+    /// <summary>Возвращает по одной строке на ключ: все содержащие точку полигоны перечисляются в порядке создания, граница входит в полигон. Без полигонов возвращает все точки.</summary>
     public static IReadOnlyList<PointRef> Compute(PointsSnapshot snapshot, IReadOnlyList<PlotPolygon> polygons)
     {
         var points = snapshot.Points;
@@ -77,20 +77,25 @@ public sealed class PolygonPointsService(IScheduler? throttleScheduler = null, I
             return rows;
         }
 
-        // Полигоны не пересекаются и не вкладываются, поэтому точка попадает не больше чем в один.
+        var names = new List<string>[points.Count];
         foreach (var polygon in polygons)
         {
-            foreach (var i in PolygonGeometry.PointsInside(points, polygon.Vertices))
-                rows.Add(Row(points, keys, i, polygon.Name));
+            foreach (var index in PolygonGeometry.PointsInside(points, polygon.Vertices))
+            {
+                names[index] ??= [];
+                names[index].Add(polygon.Name);
+            }
         }
-        rows.Sort((a, b) => a.Number.CompareTo(b.Number));
+        for (var index = 0; index < points.Count; index++)
+            if (names[index] is { } matches)
+                rows.Add(Row(points, keys, index, string.Join(", ", matches)));
         return rows;
     }
 
-    /// <summary>Строка панели для точки: номер (ключ + 1), X, Y, C и имя полигона.</summary>
+    /// <summary>Собирает строку панели из точки и её ключа; готовый список имён полигонов передаётся вызывающим кодом.</summary>
     private static PointRef Row(IReadOnlyList<PlotPoint> points, IReadOnlyList<long> keys, int index, string polygon)
     {
         var p = points[index];
-        return new PointRef((int)(keys[index] + 1), p.X, p.Y, p.C, polygon);
+        return new PointRef(keys[index] + 1, p.X, p.Y, p.C, polygon);
     }
 }

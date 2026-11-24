@@ -4,13 +4,7 @@ using System.Collections.ObjectModel;
 
 namespace CrossPlot.Chart;
 
-/// <summary>
-/// Неизменяемый снимок набора точек с их постоянными ключами (ТЗ v3, US-9; этап 4 «Замысел», вариант A).
-/// Модель графика публикует новый снимок после каждого изменения точек; читать его можно из любого потока
-/// без блокировок — снимок никогда не меняется. Фоновые работы («Пересчитать», «Добавить», «Удалить»)
-/// выбирают по нему, какую точку трогать, а сами изменения шлют через <see cref="CrossPlotModel.Connect"/>.
-/// Ключи идут по возрастанию: новые точки получают ключ больше всех прежних, удаление порядок не нарушает.
-/// </summary>
+/// <summary>Неизменяемый снимок координат с постоянными ключами по возрастанию.</summary>
 public sealed class PointsSnapshot
 {
     /// <summary>Пустой снимок: точек нет.</summary>
@@ -63,21 +57,5 @@ public sealed class PointsSnapshot
         var i = IndexOf(key);
         point = i >= 0 ? _points[i] : default;
         return i >= 0;
-    }
-
-    /// <summary>
-    /// Ключ первой точки после <paramref name="key"/> по порядку; за последней — снова первая (обход по кругу).
-    /// null — точек нет. <paramref name="key"/> = null — первая точка.
-    /// </summary>
-    public long? NextKeyAfter(long? key)
-    {
-        if (_keys.Length == 0)
-            return null;
-        if (key is not { } k)
-            return _keys[0];
-        var i = Array.BinarySearch(_keys, k);
-        // Ключа нет (точку удалили) — BinarySearch вернёт место, куда он встал бы: это и есть следующая точка.
-        var next = i >= 0 ? i + 1 : ~i;
-        return _keys[next < _keys.Length ? next : 0];
     }
 }

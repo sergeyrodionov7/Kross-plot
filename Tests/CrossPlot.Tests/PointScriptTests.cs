@@ -25,6 +25,7 @@ public class PointScriptTests
         return script!;
     }
 
+    /// <summary>Проверяемый сценарий: Шаблон компилируется и сдвигает x на 1.</summary>
     [Fact]
     public async Task Шаблон_компилируется_и_сдвигает_x_на_1()
     {
@@ -35,6 +36,7 @@ public class PointScriptTests
         Assert.Equal(new PlotPoint(2.5, 2, 40), result);
     }
 
+    /// <summary>Проверяемый сценарий: Доступны функции Math без приставки.</summary>
     [Fact]
     public async Task Доступны_функции_Math_без_приставки()
     {
@@ -45,6 +47,7 @@ public class PointScriptTests
         Assert.Equal(new PlotPoint(1.414, 0, 100), result);
     }
 
+    /// <summary>Проверяемый сценарий: Ошибка компиляции с номером строки пользователя.</summary>
     [Fact]
     public void Ошибка_компиляции_с_номером_строки_пользователя()
     {
@@ -56,6 +59,7 @@ public class PointScriptTests
         Assert.Contains("cc", error);
     }
 
+    /// <summary>Проверяемый сценарий: Исключение в скрипте понятная ошибка а не падение.</summary>
     [Fact]
     public async Task Исключение_в_скрипте_понятная_ошибка_а_не_падение()
     {
@@ -66,6 +70,7 @@ public class PointScriptTests
         Assert.Contains("слишком большой x", error.Message);
     }
 
+    /// <summary>Проверяемый сценарий: Бесконечный цикл останавливается по пределу времени.</summary>
     [Fact]
     public async Task Бесконечный_цикл_останавливается_по_пределу_времени()
     {
@@ -78,6 +83,7 @@ public class PointScriptTests
         Assert.InRange(watch.Elapsed, HangLimit, HangLimit + TimeSpan.FromSeconds(2));
     }
 
+    /// <summary>Проверяемый сценарий: Бесконечный for и вложенный цикл тоже.</summary>
     [Fact]
     public async Task Бесконечный_for_и_вложенный_цикл_тоже()
     {
@@ -86,6 +92,7 @@ public class PointScriptTests
         await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
     }
 
+    /// <summary>Проверяемый сценарий: Долгое ожидание без цикла бросается по пределу.</summary>
     [Fact]
     public async Task Долгое_ожидание_без_цикла_бросается_по_пределу()
     {
@@ -97,6 +104,7 @@ public class PointScriptTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"ждали {watch.Elapsed}");
     }
 
+    /// <summary>Проверяемый сценарий: Остановка пересчёта это отмена а не ошибка скрипта.</summary>
     [Fact]
     public async Task Остановка_пересчёта_это_отмена_а_не_ошибка_скрипта()
     {
@@ -111,8 +119,8 @@ public class PointScriptTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
     }
 
+    /// <summary>Проверяемый сценарий: Неподходящий результат понятная ошибка.</summary>
     [Theory]
-    [InlineData("return Point(x, y, 150);", "C = 150")]
     [InlineData("return Point(double.NaN, y, c);", "не число")]
     public async Task Неподходящий_результат_понятная_ошибка(string code, string expected)
     {
@@ -123,6 +131,7 @@ public class PointScriptTests
         Assert.Contains(expected, error.Message);
     }
 
+    /// <summary>Проверяемый сценарий: В каждый цикл вставляется проверка отмены.</summary>
     [Fact]
     public void В_каждый_цикл_вставляется_проверка_отмены()
     {

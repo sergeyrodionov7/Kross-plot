@@ -36,6 +36,7 @@ public partial class CrossPlot
     /// <summary>Собирает снимок слоя поверх точек: полигоны, черновик и рамку зума, уже пересчитанные в пиксели экрана.</summary>
     private OverlayScene BuildOverlay(AxisMap map)
     {
+        // Переводит вершину из координат данных в пиксели слоя Skia по текущему отображению осей.
         SKPoint ToSk(Vertex v) => new((float)map.ToScreenX(v.X), (float)map.ToScreenY(v.Y));
 
         var polygons = Polygons.Select(p =>

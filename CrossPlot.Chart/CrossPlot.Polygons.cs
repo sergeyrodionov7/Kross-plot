@@ -86,7 +86,7 @@ public partial class CrossPlot
         if (_map is not { } map)
             return "График ещё не нарисован";
         var vertex = new Vertex(map.ToDataX(screen.X), map.ToDataY(screen.Y));
-        var reason = PolygonGeometry.CheckNewVertex(_draft, vertex, Polygons);
+        var reason = PolygonGeometry.CheckNewVertex(_draft, vertex);
         if (reason is not null)
         {
             ShowPolygonMessage(reason);
@@ -100,14 +100,27 @@ public partial class CrossPlot
     /// <summary>Замыкает недорисованный полигон. Возвращает причину отказа или null, если полигон добавлен.</summary>
     public string? ClosePolygon()
     {
-        var reason = PolygonGeometry.CheckClose(_draft, Polygons);
+        var reason = PolygonGeometry.CheckClose(_draft);
         if (reason is not null)
         {
             ShowPolygonMessage(reason);
             return reason;
         }
+        if (Polygons.Any(p => p.Color == PolygonColor))
+        {
+            ShowPolygonMessage("Этот цвет уже занят другим полигоном");
+            return LastPolygonMessage;
+        }
         var polygon = new PlotPolygon(NextName(), _draft.ToArray(), PolygonColor);
         Polygons = [.. Polygons, polygon];
+        foreach (var color in ChartPalette.Colors)
+        {
+            if (Polygons.All(p => p.Color != color))
+            {
+                PolygonColor = color;
+                break;
+            }
+        }
         _draft.Clear();
         LastPolygonMessage = null;
         UpdateDraftBar();

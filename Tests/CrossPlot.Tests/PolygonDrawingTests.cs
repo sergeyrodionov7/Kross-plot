@@ -55,6 +55,7 @@ public class PolygonDrawingTests
         Key(window, PhysicalKey.Enter);
     }
 
+    /// <summary>Проверяемый сценарий: Щелчки ставят вершины Enter замыкает полигон выбранным цветом.</summary>
     [AvaloniaFact]
     public void Щелчки_ставят_вершины_Enter_замыкает_полигон_выбранным_цветом()
     {
@@ -76,18 +77,20 @@ public class PolygonDrawingTests
         Assert.DoesNotContain(1, inside);
     }
 
+    /// <summary>Проверяемый сценарий: Вершина внутри другого полигона принимается.</summary>
     [AvaloniaFact]
-    public void Вершина_внутри_другого_полигона_не_ставится_пользователь_видит_причину()
+    public void Вершина_внутри_другого_полигона_принимается()
     {
         var (window, plot) = Show();
         DrawSquareA(window, plot);
 
         Click(window, plot, 2, 3);
 
-        Assert.Empty(plot.DraftVertices);
-        Assert.Equal("Вершина внутри полигона A", plot.LastPolygonMessage);
+        Assert.Single(plot.DraftVertices);
+        Assert.Null(plot.LastPolygonMessage);
     }
 
+    /// <summary>Проверяемый сценарий: Замкнуть с двумя вершинами нельзя.</summary>
     [AvaloniaFact]
     public void Замкнуть_с_двумя_вершинами_нельзя()
     {
@@ -102,6 +105,7 @@ public class PolygonDrawingTests
         Assert.Equal("Нужно не меньше 3 вершин", plot.LastPolygonMessage);
     }
 
+    /// <summary>Проверяемый сценарий: Backspace убирает последнюю вершину Esc отменяет полигон.</summary>
     [AvaloniaFact]
     public void Backspace_убирает_последнюю_вершину_Esc_отменяет_полигон()
     {
@@ -117,6 +121,7 @@ public class PolygonDrawingTests
         Assert.Empty(plot.Polygons);
     }
 
+    /// <summary>Проверяемый сценарий: Правый щелчок по полигону и Удалить убирают его.</summary>
     [AvaloniaFact]
     public void Правый_щелчок_по_полигону_и_Удалить_убирают_его()
     {
@@ -132,6 +137,7 @@ public class PolygonDrawingTests
         Assert.Empty(plot.Polygons);
     }
 
+    /// <summary>Проверяемый сценарий: Второй полигон получает имя B а после удаления A новый снова A.</summary>
     [AvaloniaFact]
     public void Второй_полигон_получает_имя_B_а_после_удаления_A_новый_снова_A()
     {
@@ -152,6 +158,7 @@ public class PolygonDrawingTests
         Assert.Equal(["B", "A"], plot.Polygons.Select(p => p.Name));
     }
 
+    /// <summary>Проверяемый сценарий: Выход из режима полигона отменяет недорисованный.</summary>
     [AvaloniaFact]
     public void Выход_из_режима_полигона_отменяет_недорисованный()
     {
@@ -163,6 +170,7 @@ public class PolygonDrawingTests
         Assert.Empty(plot.DraftVertices);
     }
 
+    /// <summary>Проверяемый сценарий: В обычном режиме щелчок вершину не ставит.</summary>
     [AvaloniaFact]
     public void В_обычном_режиме_щелчок_вершину_не_ставит()
     {
@@ -174,6 +182,7 @@ public class PolygonDrawingTests
         Assert.Empty(plot.DraftVertices);
     }
 
+    /// <summary>Проверяемый сценарий: Выбор цвета и режима полигона в модели.</summary>
     [Fact]
     public async Task Выбор_цвета_и_режима_полигона_в_модели()
     {
@@ -197,6 +206,7 @@ public class PolygonDrawingTests
         public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
     }
 
+    /// <summary>Проверяемый сценарий: Новый файл убирает полигоны старых данных.</summary>
     [Fact]
     public async Task Новый_файл_убирает_полигоны_старых_данных()
     {
@@ -208,5 +218,28 @@ public class PolygonDrawingTests
         await vm.OpenCsvCommand.Execute();
 
         Assert.Empty(vm.Chart.Polygons);
+    }
+
+    /// <summary>Проверяемый сценарий: Вложенный полигон создаётся а занятый цвет отклоняется.</summary>
+    [AvaloniaFact]
+    public void Вложенный_полигон_создаётся_а_занятый_цвет_отклоняется()
+    {
+        var (window, plot) = Show();
+        try
+        {
+            DrawSquareA(window, plot);
+            plot.PolygonColor = Colors.Teal;
+            Click(window, plot, 1, 1);
+            Click(window, plot, 3, 1);
+            Click(window, plot, 3, 3);
+            Click(window, plot, 1, 3);
+            Assert.NotNull(plot.ClosePolygon());
+            Assert.Single(plot.Polygons);
+            plot.PolygonColor = Colors.Blue;
+            Assert.Null(plot.ClosePolygon());
+            Assert.Equal(2, plot.Polygons.Count);
+            Assert.NotEqual(plot.Polygons[0].Color, plot.Polygons[1].Color);
+        }
+        finally { window.Close(); }
     }
 }

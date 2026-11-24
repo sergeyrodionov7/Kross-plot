@@ -17,6 +17,7 @@ public class CsvPointWriterTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
+    /// <summary>Проверяемый сценарий: Пример из таблицы краёв выгрузка после пересчёта.</summary>
     [Fact]
     public async Task Пример_из_таблицы_краёв_выгрузка_после_пересчёта()
     {
@@ -26,6 +27,7 @@ public class CsvPointWriterTests
         Assert.Equal("1.5;2;40\n2;2;50\n0;0;0\n", text.Replace("\r\n", "\n"));
     }
 
+    /// <summary>Проверяемый сценарий: Файл открывается обратно без потерь.</summary>
     [Fact]
     public async Task Файл_открывается_обратно_без_потерь()
     {
@@ -43,6 +45,7 @@ public class CsvPointWriterTests
         Assert.Equal(points, back);
     }
 
+    /// <summary>Проверяемый сценарий: Без отметки BOM.</summary>
     [Fact]
     public async Task Без_отметки_BOM()
     {
@@ -75,12 +78,17 @@ public class CsvPointWriterTests
         public override long Position { get => inner.Position; set => inner.Position = value; }
         /// <summary>Остальные члены просто передают вызов внутреннему потоку; закрытие (Dispose) не передаётся.</summary>
         public override void Flush() => inner.Flush();
+        /// <summary>Передаёт чтение внутреннему потоку; обёртка сохраняет его данные после выгрузки.</summary>
         public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        /// <summary>Передаёт изменение позиции внутреннему потоку.</summary>
         public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+        /// <summary>Передаёт изменение длины внутреннему потоку.</summary>
         public override void SetLength(long value) => inner.SetLength(value);
+        /// <summary>Передаёт запись во внутренний поток, который тест затем прочитает.</summary>
         public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
     }
 
+    /// <summary>Проверяемый сценарий: Команда выгрузки недоступна без точек и пишет текущие точки.</summary>
     [Fact]
     public async Task Команда_выгрузки_недоступна_без_точек_и_пишет_текущие_точки()
     {
@@ -88,7 +96,7 @@ public class CsvPointWriterTests
         var vm = new MainViewModel(dialogs);
         Assert.False(((ICommand)vm.ExportCsvCommand).CanExecute(null));
 
-        vm.Chart.Points = [new(1.5, 2, 40), new(0, 0, 0)];
+        await vm.LoadPointsAsync([new(1.5, 2, 40), new(0, 0, 0)]);
         Assert.True(((ICommand)vm.ExportCsvCommand).CanExecute(null));
         await vm.ExportCsvCommand.Execute();
 

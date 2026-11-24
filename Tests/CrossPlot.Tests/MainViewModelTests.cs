@@ -17,6 +17,7 @@ public class MainViewModelTests
         public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
     }
 
+    /// <summary>Проверяемый сценарий: Ошибка в файле не меняет точки и показывает сообщение.</summary>
     [Fact]
     public async Task Ошибка_в_файле_не_меняет_точки_и_показывает_сообщение()
     {
@@ -25,13 +26,15 @@ public class MainViewModelTests
         var before = good.Chart.Points;
 
         var vm = new MainViewModel(new FakeDialogs("1;2;3\na;5;6\n"));
-        vm.Chart.Points = before;
+        await vm.LoadPointsAsync(before);
+        before = vm.Chart.Points;
         await vm.OpenCsvCommand.Execute();
 
         Assert.Same(before, vm.Chart.Points);
         Assert.StartsWith("Строка 2: X не число", vm.Status);
     }
 
+    /// <summary>Проверяемый сценарий: Удачная загрузка показывает число точек.</summary>
     [Fact]
     public async Task Удачная_загрузка_показывает_число_точек()
     {
@@ -43,6 +46,7 @@ public class MainViewModelTests
         Assert.Equal("файл: загружено точек — 2", vm.Status);
     }
 
+    /// <summary>Проверяемый сценарий: Новые данные сбрасывают заданные диапазоны осей.</summary>
     [Fact]
     public async Task Новые_данные_сбрасывают_заданные_диапазоны_осей()
     {

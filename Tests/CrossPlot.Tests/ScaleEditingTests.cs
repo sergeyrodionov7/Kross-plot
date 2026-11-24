@@ -47,6 +47,7 @@ public class ScaleEditingTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Проверяемый сценарий: Перетаскивание опоры сдвигает её и сразу перекрашивает.</summary>
     [AvaloniaFact]
     public void Перетаскивание_опоры_сдвигает_её_и_сразу_перекрашивает()
     {
@@ -66,6 +67,7 @@ public class ScaleEditingTests
         Assert.False(plot.IsStopMenuOpen); // перетаскивание палитру не открывает
     }
 
+    /// <summary>Проверяемый сценарий: Щелчок по полосе добавляет опору и открывает палитру выбор цвета применяется.</summary>
     [AvaloniaFact]
     public void Щелчок_по_полосе_добавляет_опору_и_открывает_палитру_выбор_цвета_применяется()
     {
@@ -85,6 +87,7 @@ public class ScaleEditingTests
         Assert.False(plot.IsStopMenuOpen);
     }
 
+    /// <summary>Проверяемый сценарий: Одиннадцатая опора не добавляется пользователь видит причину.</summary>
     [AvaloniaFact]
     public void Одиннадцатая_опора_не_добавляется_пользователь_видит_причину()
     {
@@ -98,6 +101,7 @@ public class ScaleEditingTests
         Assert.StartsWith("Не больше 10 опорных точек", plot.LastScaleMessage);
     }
 
+    /// <summary>Проверяемый сценарий: Щелчок по опоре и Удалить убирает её.</summary>
     [AvaloniaFact]
     public void Щелчок_по_опоре_и_Удалить_убирает_её()
     {
@@ -111,6 +115,7 @@ public class ScaleEditingTests
         Assert.Equal(Blue, plot.ColorScale.ColorAt(0)); // одна опора — сплошной цвет
     }
 
+    /// <summary>Проверяемый сценарий: Последнюю опору удалить нельзя кнопка недоступна.</summary>
     [AvaloniaFact]
     public void Последнюю_опору_удалить_нельзя_кнопка_недоступна()
     {

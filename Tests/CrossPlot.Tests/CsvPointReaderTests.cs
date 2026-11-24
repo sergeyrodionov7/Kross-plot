@@ -18,6 +18,7 @@ public class CsvPointReaderTests
     private static async Task<CsvFormatException> ReadError(string csv) =>
         await Assert.ThrowsAsync<CsvFormatException>(() => Read(csv));
 
+    /// <summary>Проверяемый сценарий: Эталонный пример с запятой и точкой в одном файле.</summary>
     [Fact]
     public async Task Эталонный_пример_с_запятой_и_точкой_в_одном_файле()
     {
@@ -26,6 +27,7 @@ public class CsvPointReaderTests
         Assert.Equal([new PlotPoint(1.5, 2, 40), new PlotPoint(3.25, -1, 100), new PlotPoint(0, 0, 0)], points);
     }
 
+    /// <summary>Проверяемый сценарий: Пробелы вокруг значений и пустые строки пропускаются.</summary>
     [Fact]
     public async Task Пробелы_вокруг_значений_и_пустые_строки_пропускаются()
     {
@@ -34,6 +36,7 @@ public class CsvPointReaderTests
         Assert.Equal([new PlotPoint(1, 2, 3), new PlotPoint(4, 5, 6)], points);
     }
 
+    /// <summary>Проверяемый сценарий: Не три значения сообщение с номером строки.</summary>
     [Fact]
     public async Task Не_три_значения_сообщение_с_номером_строки()
     {
@@ -43,6 +46,7 @@ public class CsvPointReaderTests
         Assert.StartsWith("Строка 7: нужно 3 значения", error.Message);
     }
 
+    /// <summary>Проверяемый сценарий: Не число называет столбец.</summary>
     [Theory]
     [InlineData("a;2;5", "X")]
     [InlineData("1;b;5", "Y")]
@@ -57,16 +61,18 @@ public class CsvPointReaderTests
         Assert.StartsWith($"Строка 3: {column} не число", error.Message);
     }
 
+    /// <summary>Проверяет, что CSV со значением C вне 0–100 загружается с C=0, сохраняя X и Y.</summary>
     [Theory]
     [InlineData("1;2;101")]
     [InlineData("1;2;-0,5")]
     public async Task C_вне_диапазона_0_100(string row)
     {
-        var error = await ReadError(row);
+        var points = await Read(row);
 
-        Assert.StartsWith("Строка 1: C должно быть от 0 до 100", error.Message);
+        Assert.Equal(0, Assert.Single(points).C);
     }
 
+    /// <summary>Проверяемый сценарий: Границы 0 и 100 допустимы.</summary>
     [Theory]
     [InlineData("1;2;0")]
     [InlineData("1;2;100")]
@@ -77,6 +83,7 @@ public class CsvPointReaderTests
         Assert.Single(points);
     }
 
+    /// <summary>Проверяемый сценарий: Ровно 30000 точек загружаются.</summary>
     [Fact]
     public async Task Ровно_30000_точек_загружаются()
     {
@@ -85,6 +92,7 @@ public class CsvPointReaderTests
         Assert.Equal(30_000, points.Count);
     }
 
+    /// <summary>Проверяемый сценарий: Строка 30001 файл не загружен.</summary>
     [Fact]
     public async Task Строка_30001_файл_не_загружен()
     {
@@ -94,6 +102,7 @@ public class CsvPointReaderTests
         Assert.Equal("Больше 30 000 точек — файл не загружен.", error.Message);
     }
 
+    /// <summary>Проверяемый сценарий: Пустой файл ошибка.</summary>
     [Fact]
     public async Task Пустой_файл_ошибка()
     {

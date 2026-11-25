@@ -9,6 +9,7 @@
 | `CrossPlot.Chart` | Контрол Skia, модель интерфейса, Source/NotifyChanged, кадр и геометрия полигонов |
 | `Cross-plot.csproj` | Окно, открытый конкурентный словарь, пакетные работы, C#-скрипт, CSV и журнал |
 | `Tests/CrossPlot.Tests` | xUnit 3, виртуальное время, проверки реальных потоков и Avalonia.Headless |
+| `Tests/CrossPlot.WindowsUi.Tests` | FlaUI + UIA3, сквозной тест полигона в окне Windows |
 
 API библиотеки описан в [CrossPlot.Chart/README.md](CrossPlot.Chart/README.md).
 
@@ -20,6 +21,12 @@ API библиотеки описан в [CrossPlot.Chart/README.md](CrossPlot.C
 dotnet build Cross-plot.slnx
 dotnet test Cross-plot.slnx
 dotnet run --project Cross-plot.csproj -- путь/к/файлу.csv
+```
+
+Сквозной тест выделения полигона запускается отдельно в разблокированной графической сессии Windows с .NET 10 SDK. Пока тест идёт, не перехватывайте мышь и клавиатуру: FlaUI управляет настоящим окном приложения.
+
+```powershell
+dotnet test Tests/CrossPlot.WindowsUi.Tests/CrossPlot.WindowsUi.Tests.csproj
 ```
 
 Публикация приложения под Windows или Linux выполняется с соответствующим RID.

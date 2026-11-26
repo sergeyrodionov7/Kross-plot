@@ -7,10 +7,10 @@ namespace CrossPlot.Tests;
 
 public class PointDataSetTests
 {
-    /// <summary>Проверяемый сценарий: Два писателя входят одновременно а кадр ждёт конца пакетов.</summary>
     [Fact]
     public async Task Два_писателя_входят_одновременно_а_кадр_ждёт_конца_пакетов()
     {
+        // Arrange
         var ui = new TestScheduler();
         using var chart = new CrossPlotModel(uiScheduler: ui);
         using var data = new PointDataSet(chart);
@@ -27,7 +27,8 @@ public class PointDataSetTests
             {
                 data.Points[firstKey] = new(1, 1, 10);
                 bothWriting.Signal();
-                Assert.True(finishBatches.Wait(TimeSpan.FromSeconds(5), cancellation));
+                if (!finishBatches.Wait(TimeSpan.FromSeconds(5), cancellation))
+                    throw new TimeoutException("Тест не разрешил завершить запись пакета.");
                 data.Points[firstKey + 1] = new(2, 2, 20);
             }
             finally
@@ -36,21 +37,25 @@ public class PointDataSetTests
             }
         }, cancellation);
 
+        // Act
         var first = Writer(10);
         var second = Writer(20);
         Task? publication = null;
+        bool publishedBeforeBatchesCompleted;
+        int pointCountBeforeBatchesCompleted;
         try
         {
-            Assert.True(bothWriting.Wait(TimeSpan.FromSeconds(5), cancellation));
+            if (!bothWriting.Wait(TimeSpan.FromSeconds(5), cancellation))
+                throw new TimeoutException("Оба писателя не вошли в пакет одновременно.");
             publication = Task.Run(() =>
             {
                 data.Publish();
             }, cancellation);
-            Assert.True(SpinWait.SpinUntil(() => data.PublicationGate.WaitingWriteCount == 1,
-                TimeSpan.FromSeconds(5)));
-            Assert.False(publication.IsCompleted);
+            if (!SpinWait.SpinUntil(() => data.PublicationGate.WaitingWriteCount == 1, TimeSpan.FromSeconds(5)))
+                throw new TimeoutException("Публикация не встала в очередь за писателями.");
+            publishedBeforeBatchesCompleted = publication.IsCompleted;
             ui.AdvanceBy(1);
-            Assert.Empty(chart.Frame.Snapshot.Points);
+            pointCountBeforeBatchesCompleted = chart.Frame.Snapshot.Points.Count;
         }
         finally
         {
@@ -61,21 +66,28 @@ public class PointDataSetTests
         }
 
         ui.AdvanceBy(1);
+
+        // Assert
+        Assert.False(publishedBeforeBatchesCompleted);
+        Assert.Equal(0, pointCountBeforeBatchesCompleted);
         Assert.Equal([10L, 11L, 20L, 21L], chart.Frame.Snapshot.Keys);
     }
 
-    /// <summary>Проверяемый сценарий: Публикация старого набора не затрагивает новый.</summary>
     [Fact]
     public void Публикация_старого_набора_не_затрагивает_новый()
     {
+        // Arrange
         using var chart = new CrossPlotModel(uiScheduler: ImmediateScheduler.Instance);
         using var oldData = new PointDataSet(chart);
         using var currentData = new PointDataSet(chart);
         currentData.Points[0] = new(10, 20, 30);
         currentData.Publish();
+
+        // Act
         oldData.Points[0] = new(99, 99, 99);
         oldData.Publish();
 
+        // Assert
         Assert.Equal(new PlotPoint(10, 20, 30), Assert.Single(chart.Frame.Snapshot.Points));
     }
 }

@@ -6,7 +6,6 @@ namespace CrossPlot.Tests;
 
 public class NormalizeTests
 {
-    /// <summary>Проверяемый сценарий: Нормализация сохраняет координаты.</summary>
     [Theory]
     [InlineData(-0.01, 0)]
     [InlineData(100.01, 0)]
@@ -16,7 +15,14 @@ public class NormalizeTests
     [InlineData(double.MaxValue, 0)]
     public void Нормализация_сохраняет_координаты(double c, double expected)
     {
-        Assert.Equal(new PlotPoint(1, 2, expected), new PlotPoint(1, 2, c).Normalize());
+        // Arrange
+        // Входное и ожидаемое C заданы в InlineData.
+
+        // Act
+        var point = new PlotPoint(1, 2, c).Normalize();
+
+        // Assert
+        Assert.Equal(new PlotPoint(1, 2, expected), point);
     }
 
     /// <summary>Проверяет отказ нормализации для NaN и обеих бесконечностей вместо их замены нулём.</summary>
@@ -26,25 +32,43 @@ public class NormalizeTests
     [InlineData(double.NegativeInfinity)]
     public void Нечисловое_C_остаётся_ошибкой(double c)
     {
-        Assert.Throws<ArgumentException>(() => new PlotPoint(1, 2, c).Normalize());
+        // Arrange
+        // Недопустимое C задано в InlineData.
+
+        // Act
+        var error = Record.Exception(() => { _ = new PlotPoint(1, 2, c).Normalize(); });
+
+        // Assert
+        Assert.IsType<ArgumentException>(error);
     }
 
-    /// <summary>Проверяемый сценарий: Шкала для вышедшего значения возвращает цвет нуля.</summary>
     [Theory]
     [InlineData(-1)]
     [InlineData(101)]
     public void Шкала_для_вышедшего_значения_возвращает_цвет_нуля(double c)
     {
+        // Arrange
         var scale = new ColorScale([new(0, Colors.Red), new(100, Colors.Blue)]);
-        Assert.Equal(Colors.Red, scale.ColorAt(c));
+
+        // Act
+        var color = scale.ColorAt(c);
+
+        // Assert
+        Assert.Equal(Colors.Red, color);
     }
 
-    /// <summary>Проверяемый сценарий: Скрипт возвращает C к нулю.</summary>
     [Fact]
     public async Task Скрипт_возвращает_C_к_нулю()
     {
+        // Arrange
         var (script, errors) = PointScript.Compile("return Point(x+1,y+2,101);");
+        var compiledScript = script ?? throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
+
+        // Act
+        var point = await compiledScript.RunAsync(new(1, 2, 50), TestContext.Current.CancellationToken);
+
+        // Assert
         Assert.Empty(errors);
-        Assert.Equal(new PlotPoint(2, 4, 0), await script!.RunAsync(new(1, 2, 50), TestContext.Current.CancellationToken));
+        Assert.Equal(new PlotPoint(2, 4, 0), point);
     }
 }

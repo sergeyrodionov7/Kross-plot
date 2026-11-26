@@ -9,51 +9,61 @@ public class NameTypefaceTests
     // Символ из области частного использования: его нет ни в одном обычном шрифте.
     private const string Missing = "";
 
-    /// <summary>Проверяемый сценарий: Если все символы есть в основном шрифте запасной не ищется.</summary>
     [Fact]
     public void Если_все_символы_есть_в_основном_шрифте_запасной_не_ищется()
     {
+        // Arrange
         var primary = SKTypeface.Default;
         var asked = false;
 
+        // Act
         var result = NameTypeface.For("AB P27", primary, _ => { asked = true; return null; });
 
+        // Assert
         Assert.Same(primary, result);
         Assert.False(asked);
     }
 
-    /// <summary>Проверяемый сценарий: Если символа нет берётся шрифт в котором он есть.</summary>
     [Fact]
     public void Если_символа_нет_берётся_шрифт_в_котором_он_есть()
     {
+        // Arrange
         var primary = SKTypeface.Default;
         // Не освобождаем: Skia может отдать общий системный объект шрифта.
         var fallback = SKTypeface.FromFamilyName(null, SKFontStyle.Italic);
         int? askedFor = null;
 
+        // Act
         var result = NameTypeface.For("A" + Missing, primary, c => { askedFor = c; return fallback; });
 
+        // Assert
         Assert.Same(fallback, result);
         Assert.Equal(0xE000, askedFor);
     }
 
-    /// <summary>Проверяемый сценарий: Если запасного шрифта нет остаётся основной.</summary>
     [Fact]
     public void Если_запасного_шрифта_нет_остаётся_основной()
     {
+        // Arrange
         var primary = SKTypeface.Default;
 
+        // Act
         var result = NameTypeface.For(Missing, primary, _ => null);
 
+        // Assert
         Assert.Same(primary, result);
     }
 
-    /// <summary>Проверяемый сценарий: Для кириллического имени выбранный шрифт содержит кириллицу.</summary>
     [Fact]
     public void Для_кириллического_имени_выбранный_шрифт_содержит_кириллицу()
     {
-        var typeface = NameTypeface.For("Полигон Ж");
+        // Arrange
+        var text = "Полигон Ж";
 
+        // Act
+        var typeface = NameTypeface.For(text);
+
+        // Assert
         Assert.True(typeface.ContainsGlyph('Ж'));
         Assert.True(typeface.ContainsGlyph('П'));
     }

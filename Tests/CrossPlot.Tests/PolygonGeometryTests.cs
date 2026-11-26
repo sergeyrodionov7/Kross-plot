@@ -14,18 +14,19 @@ public class PolygonGeometryTests
     /// <summary>Короткая запись вершины.</summary>
     private static Vertex V(double x, double y) => new(x, y);
 
-    /// <summary>Проверяемый сценарий: Точка на границе считается внутри снаружи нет.</summary>
     [Fact]
     public void Точка_на_границе_считается_внутри_снаружи_нет()
     {
+        // Arrange
         PlotPoint[] points = [new(2, 2, 40), new(4, 2, 55), new(5, 5, 10)];
 
+        // Act
         var inside = PolygonGeometry.PointsInside(points, Square);
 
+        // Assert
         Assert.Equal([0, 1], inside);
     }
 
-    /// <summary>Проверяемый сценарий: Граница целиком внутри.</summary>
     [Theory]
     [InlineData(0, 0)]     // вершина
     [InlineData(2, 0)]     // середина нижнего ребра
@@ -33,137 +34,233 @@ public class PolygonGeometryTests
     [InlineData(4, 4)]     // противоположная вершина
     public void Граница_целиком_внутри(double x, double y)
     {
-        Assert.True(PolygonGeometry.Contains(Square, x, y));
+        // Arrange
+        // Координаты на границе квадрата заданы в InlineData.
+
+        // Act
+        var contains = PolygonGeometry.Contains(Square, x, y);
+
+        // Assert
+        Assert.True(contains);
     }
 
-    /// <summary>Проверяемый сценарий: Граница наклонного ребра с погрешностью вычислений.</summary>
     [Fact]
     public void Граница_наклонного_ребра_с_погрешностью_вычислений()
     {
+        // Arrange
         Vertex[] triangle = [V(0, 0), V(0.3, 0.1), V(0, 0.7)];
+
+        // Act
         // 0,1 + 0,2 = 0,30000000000000004 — точка лежит на ребре «на бумаге», а в числах чуть снаружи.
-        Assert.True(PolygonGeometry.Contains(triangle, 0.1 + 0.2, 0.1));
+        var contains = PolygonGeometry.Contains(triangle, 0.1 + 0.2, 0.1);
+
+        // Assert
+        Assert.True(contains);
     }
 
-    /// <summary>Проверяемый сценарий: Невыпуклый полигон выемка снаружи.</summary>
     [Fact]
     public void Невыпуклый_полигон_выемка_снаружи()
     {
+        // Arrange
         Vertex[] l = [V(0, 0), V(4, 0), V(4, 1), V(1, 1), V(1, 4), V(0, 4)];
 
-        Assert.True(PolygonGeometry.Contains(l, 0.5, 3));
-        Assert.False(PolygonGeometry.Contains(l, 3, 3));
+        // Act
+        var containsArm = PolygonGeometry.Contains(l, 0.5, 3);
+        var containsNotch = PolygonGeometry.Contains(l, 3, 3);
+
+        // Assert
+        Assert.True(containsArm);
+        Assert.False(containsNotch);
     }
 
-    /// <summary>Проверяемый сценарий: Меньше 3 вершин замкнуть нельзя.</summary>
     [Fact]
     public void Меньше_3_вершин_замкнуть_нельзя()
     {
-        Assert.Equal("Нужно не меньше 3 вершин", PolygonGeometry.CheckClose([V(5, 5), V(7, 5)]));
+        // Arrange
+        Vertex[] draft = [V(5, 5), V(7, 5)];
+
+        // Act
+        var error = PolygonGeometry.CheckClose(draft);
+
+        // Assert
+        Assert.Equal("Нужно не меньше 3 вершин", error);
     }
 
-    /// <summary>Проверяемый сценарий: Вершины на одной прямой замкнуть нельзя.</summary>
     [Fact]
     public void Вершины_на_одной_прямой_замкнуть_нельзя()
     {
-        Assert.StartsWith("Вершины лежат на одной прямой", PolygonGeometry.CheckClose([V(5, 5), V(6, 6), V(7, 7)]));
+        // Arrange
+        Vertex[] draft = [V(5, 5), V(6, 6), V(7, 7)];
+
+        // Act
+        var error = PolygonGeometry.CheckClose(draft);
+
+        // Assert
+        Assert.StartsWith("Вершины лежат на одной прямой", error);
     }
 
-    /// <summary>Проверяемый сценарий: Вершина внутри другого полигона вложение.</summary>
     [Fact]
     public void Вершина_внутри_другого_полигона_вложение()
     {
-        Assert.Null(PolygonGeometry.CheckNewVertex([], V(2, 2)));
+        // Arrange
+        Vertex[] draft = [];
+        var vertex = V(2, 2);
+
+        // Act
+        var error = PolygonGeometry.CheckNewVertex(draft, vertex);
+
+        // Assert
+        Assert.Null(error);
     }
 
-    /// <summary>Проверяемый сценарий: Вершина в углу другого полигона касание.</summary>
     [Fact]
     public void Вершина_в_углу_другого_полигона_касание()
     {
-        Assert.Null(PolygonGeometry.CheckNewVertex([V(6, 6)], V(4, 4)));
+        // Arrange
+        Vertex[] draft = [V(6, 6)];
+        var vertex = V(4, 4);
+
+        // Act
+        var error = PolygonGeometry.CheckNewVertex(draft, vertex);
+
+        // Assert
+        Assert.Null(error);
     }
 
-    /// <summary>Проверяемый сценарий: Ребро сквозь другой полигон пересечение.</summary>
     [Fact]
     public void Ребро_сквозь_другой_полигон_пересечение()
     {
+        // Arrange
         // Вершины и рёбра проверяются только относительно своего контура.
-        Assert.Null(PolygonGeometry.CheckNewVertex([V(5, 1)], V(3, 3)));
+        Vertex[] draft = [V(5, 1)];
 
-        Assert.Null(PolygonGeometry.CheckNewVertex([V(5, 1)], V(-1, 3)));
+        // Act
+        var crossingError = PolygonGeometry.CheckNewVertex(draft, V(3, 3));
+        var touchingError = PolygonGeometry.CheckNewVertex(draft, V(-1, 3));
+
+        // Assert
+        Assert.Null(crossingError);
+
+        Assert.Null(touchingError);
     }
 
-    /// <summary>Проверяемый сценарий: Ребро вдоль стороны другого полигона касание.</summary>
     [Fact]
     public void Ребро_вдоль_стороны_другого_полигона_касание()
     {
-        Assert.Null(PolygonGeometry.CheckNewVertex([V(4, -2)], V(4, 6)));
+        // Arrange
+        Vertex[] draft = [V(4, -2)];
+        var vertex = V(4, 6);
+
+        // Act
+        var error = PolygonGeometry.CheckNewVertex(draft, vertex);
+
+        // Assert
+        Assert.Null(error);
     }
 
-    /// <summary>Проверяемый сценарий: Самопересечение четвёртая вершина не принята.</summary>
     [Fact]
     public void Самопересечение_четвёртая_вершина_не_принята()
     {
+        // Arrange
         Vertex[] draft = [V(5, 0), V(7, 2), V(7, 0)];
 
-        Assert.Equal("Ребро пересекает сам рисуемый полигон", PolygonGeometry.CheckNewVertex(draft, V(5, 2)));
+        // Act
+        var error = PolygonGeometry.CheckNewVertex(draft, V(5, 2));
+
+        // Assert
+        Assert.Equal("Ребро пересекает сам рисуемый полигон", error);
     }
 
-    /// <summary>Проверяемый сценарий: Ребро назад по той же прямой не принято.</summary>
     [Fact]
     public void Ребро_назад_по_той_же_прямой_не_принято()
     {
-        Assert.NotNull(PolygonGeometry.CheckNewVertex([V(5, 5), V(8, 5)], V(6, 5)));
+        // Arrange
+        Vertex[] draft = [V(5, 5), V(8, 5)];
+        var vertex = V(6, 5);
+
+        // Act
+        var error = PolygonGeometry.CheckNewVertex(draft, vertex);
+
+        // Assert
+        Assert.NotNull(error);
     }
 
-    /// <summary>Проверяемый сценарий: Повтор вершины не принят.</summary>
     [Fact]
     public void Повтор_вершины_не_принят()
     {
-        Assert.Equal("Вершина совпадает с уже поставленной", PolygonGeometry.CheckNewVertex([V(5, 5), V(8, 5)], V(5, 5)));
+        // Arrange
+        Vertex[] draft = [V(5, 5), V(8, 5)];
+        var vertex = V(5, 5);
+
+        // Act
+        var error = PolygonGeometry.CheckNewVertex(draft, vertex);
+
+        // Assert
+        Assert.Equal("Вершина совпадает с уже поставленной", error);
     }
 
-    /// <summary>Проверяемый сценарий: Нормальный полигон рядом с A принимается и замыкается.</summary>
     [Fact]
     public void Нормальный_полигон_рядом_с_A_принимается_и_замыкается()
     {
+        // Arrange
         var draft = new List<Vertex>();
+        var vertexErrors = new List<string?>();
+
+        // Act
         foreach (var v in new[] { V(5, 0), V(8, 0), V(8, 3), V(5, 3) })
         {
-            Assert.Null(PolygonGeometry.CheckNewVertex(draft, v));
+            vertexErrors.Add(PolygonGeometry.CheckNewVertex(draft, v));
             draft.Add(v);
         }
+        var closingError = PolygonGeometry.CheckClose(draft);
 
-        Assert.Null(PolygonGeometry.CheckClose(draft));
+        // Assert
+        Assert.All(vertexErrors, error => Assert.Null(error));
+        Assert.Null(closingError);
     }
 
-    /// <summary>Проверяемый сценарий: Новый полигон вокруг A вложение при замыкании.</summary>
     [Fact]
     public void Новый_полигон_вокруг_A_вложение_при_замыкании()
     {
+        // Arrange
         Vertex[] around = [V(-1, -1), V(6, -1), V(6, 6), V(-1, 6)];
 
-        Assert.Null(PolygonGeometry.CheckClose(around));
+        // Act
+        var error = PolygonGeometry.CheckClose(around);
+
+        // Assert
+        Assert.Null(error);
     }
 
-    /// <summary>Проверяемый сценарий: Замыкающее ребро пересекает свой полигон.</summary>
     [Fact]
     public void Замыкающее_ребро_пересекает_свой_полигон()
     {
+        // Arrange
         // «Бантик» (5;0)(8;3)(8;0)(5;3): самопересечение ловится уже на четвёртой вершине.
         Vertex[] bow = [V(5, 0), V(8, 3), V(8, 0), V(5, 3)];
-        Assert.NotNull(PolygonGeometry.CheckNewVertex(bow[..3], bow[3]));
+
+        // Act
+        var vertexError = PolygonGeometry.CheckNewVertex(bow[..3], bow[3]);
+        // Последнее ребро пересекает контур только при замыкании.
+        var closeError = PolygonGeometry.CheckClose([V(5, 0), V(8, 0), V(5, 3), V(8, 3)]);
+
+        // Assert
+        Assert.NotNull(vertexError);
 
         // «Бантик» (5;0)(8;0)(5;3)(8;3): все вершины принимаются, а пересекает своё первое ребро только замыкание (8;3) → (5;0).
-        Assert.Equal("Замыкающее ребро пересекает сам полигон", PolygonGeometry.CheckClose([V(5, 0), V(8, 0), V(5, 3), V(8, 3)]));
+        Assert.Equal("Замыкающее ребро пересекает сам полигон", closeError);
     }
 
-    /// <summary>Проверяемый сценарий: Замыкающее ребро касается другого полигона.</summary>
     [Fact]
     public void Замыкающее_ребро_касается_другого_полигона()
     {
+        // Arrange
         Vertex[] draft = [V(4, 6), V(6, 6), V(6, -2), V(4, -2)];
 
-        Assert.Null(PolygonGeometry.CheckClose(draft));
+        // Act
+        var error = PolygonGeometry.CheckClose(draft);
+
+        // Assert
+        Assert.Null(error);
     }
 }

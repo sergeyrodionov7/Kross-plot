@@ -14,10 +14,10 @@ namespace CrossPlot.Tests;
 [Collection(RealTimeCollection.Name)]
 public class LoadTests
 {
-    /// <summary>Проверяемый сценарий: Тридцать тысяч точек пакетная публикация не теряет изменения.</summary>
     [AvaloniaFact]
     public void Тридцать_тысяч_точек_пакетная_публикация_не_теряет_изменения()
     {
+        // Arrange
         var ui = new TestScheduler();
         using var chart = new CrossPlotModel(uiScheduler: ui);
         using var data = new PointDataSet(chart, LoadRun.RandomPoints(30_000, new Random(1)));
@@ -25,9 +25,10 @@ public class LoadTests
         using var binding = chart.WhenAnyValue(x => x.Frame).Subscribe(frame => plot.Frame = frame);
         var window = new Window { Width = 1200, Height = 800, Content = plot };
         window.Show();
-        var watch = Stopwatch.StartNew();
         try
         {
+            // Act
+            var watch = Stopwatch.StartNew();
             for (var batch = 0; batch < 120; batch++)
             {
                 data.PublicationGate.EnterReadLock();
@@ -41,6 +42,8 @@ public class LoadTests
                 ui.AdvanceBy(1);
                 window.CaptureRenderedFrame();
             }
+
+            // Assert
             Assert.Equal(30_000, chart.Frame.Snapshot.Count);
             Assert.All(chart.Frame.Snapshot.Points.Take(1920), point => Assert.Equal(100, point.C));
             Assert.Empty(chart.Frame.HiddenIndices);

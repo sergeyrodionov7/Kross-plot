@@ -20,29 +20,37 @@ public class PolygonPointsTests
     // Пример из таблицы краёв: (2;2) внутри A, (4;2) на границе, (5;5) снаружи.
     private static readonly PlotPoint[] Points = [new(2, 2, 40), new(4, 2, 55), new(5, 5, 10)];
 
-    /// <summary>Проверяемый сценарий: Точки в полигоне с номерами как в файле.</summary>
     [Fact]
     public void Точки_в_полигоне_с_номерами_как_в_файле()
     {
+        // Arrange
+        PointRef[] expected = [new(1, 2, 2, 40, "A"), new(2, 4, 2, 55, "A")];
+
+        // Act
         var rows = PolygonPointsService.Compute(Points, [A]);
 
-        Assert.Equal([new PointRef(1, 2, 2, 40, "A"), new PointRef(2, 4, 2, 55, "A")], rows);
+        // Assert
+        Assert.Equal(expected, rows);
     }
 
-    /// <summary>Проверяемый сценарий: Без полигонов в панели все точки.</summary>
     [Fact]
     public void Без_полигонов_в_панели_все_точки()
     {
-        var rows = PolygonPointsService.Compute(Points, []);
+        // Arrange
+        PlotPolygon[] polygons = [];
 
+        // Act
+        var rows = PolygonPointsService.Compute(Points, polygons);
+
+        // Assert
         Assert.Equal([1, 2, 3], rows.Select(r => r.Number));
         Assert.All(rows, r => Assert.Equal("", r.Polygon));
     }
 
-    /// <summary>Проверяемый сценарий: Список приходит после затишья 50 мс частые изменения склеиваются.</summary>
     [Fact]
     public void Список_приходит_после_затишья_50_мс_частые_изменения_склеиваются()
     {
+        // Arrange
         var time = new TestScheduler();
         var service = new PolygonPointsService(time, time);
         var points = new BehaviorSubject<IReadOnlyList<PlotPoint>>(Points);
@@ -50,20 +58,24 @@ public class PolygonPointsTests
         var results = new List<IReadOnlyList<PointRef>>();
         using var _ = service.PointsInPolygons(points, polygons).Subscribe(results.Add);
 
+        // Act
         time.AdvanceBy(TimeSpan.FromMilliseconds(20).Ticks);
-        polygons.OnNext([A]);                                   // через 20 мс — ещё одно изменение
-        time.AdvanceBy(TimeSpan.FromMilliseconds(40).Ticks);    // от него прошло 40 мс — тишины ещё нет
-        Assert.Empty(results);
+        polygons.OnNext([A]);
+        time.AdvanceBy(TimeSpan.FromMilliseconds(40).Ticks);
+        var countBeforeQuietPeriod = results.Count;
+        time.AdvanceBy(TimeSpan.FromMilliseconds(20).Ticks);
 
-        time.AdvanceBy(TimeSpan.FromMilliseconds(20).Ticks);    // 60 мс тишины — расчёт
+        // Assert
+        // Срок отсчитывается от последнего изменения, а не от подписки.
+        Assert.Equal(0, countBeforeQuietPeriod);
         var single = Assert.Single(results);
-        Assert.Equal(2, single.Count);                          // посчитан последний ввод, с полигоном A
+        Assert.Equal(2, single.Count);
     }
 
-    /// <summary>Проверяемый сценарий: Удаление полигона во время расчёта старый список до панели не доходит.</summary>
     [Fact]
     public void Удаление_полигона_во_время_расчёта_старый_список_до_панели_не_доходит()
     {
+        // Arrange
         var time = new TestScheduler();
         var background = new TestScheduler(); // фоновый расчёт идёт, только когда мы «двигаем» его время
         var service = new PolygonPointsService(time, background);
@@ -72,11 +84,13 @@ public class PolygonPointsTests
         var results = new List<IReadOnlyList<PointRef>>();
         using var _ = service.PointsInPolygons(points, polygons).Subscribe(results.Add);
 
+        // Act
         time.AdvanceBy(TimeSpan.FromMilliseconds(60).Ticks);   // расчёт списка по A запущен, но ещё не закончен
         polygons.OnNext([]);                                   // а пользователь уже удалил A
         time.AdvanceBy(TimeSpan.FromMilliseconds(60).Ticks);   // запущен расчёт без полигонов
         background.Start();                                    // оба фоновых расчёта завершаются
 
+        // Assert
         var single = Assert.Single(results);                   // Switch выкинул устаревший список по A
         Assert.Equal(3, single.Count);
         Assert.All(single, r => Assert.Equal("", r.Polygon));
@@ -92,81 +106,101 @@ public class PolygonPointsTests
         return vm;
     }
 
-    /// <summary>Проверяемый сценарий: Без полигонов сортировки нет и панель показывает все точки.</summary>
     [Fact]
     public void Без_полигонов_сортировки_нет_и_панель_показывает_все_точки()
     {
+        // Arrange
+        const int expectedCount = 4;
+
+        // Act
         var vm = PanelModel();
 
-        Assert.Equal(4, vm.PanelRows.Count);
+        // Assert
+        Assert.Equal(expectedCount, vm.PanelRows.Count);
         Assert.False(((ICommand)vm.SortByCommand).CanExecute(PanelColumn.C));
         Assert.StartsWith("Все точки — 4", vm.PanelTitle);
     }
 
-    /// <summary>Проверяемый сценарий: Сортировка по C по возрастанию и повторным щелчком по убыванию.</summary>
     [Fact]
     public async Task Сортировка_по_C_по_возрастанию_и_повторным_щелчком_по_убыванию()
     {
+        // Arrange
         var vm = PanelModel();
         vm.Chart.Polygons = [A];
 
+        // Act
         await vm.SortByCommand.Execute(PanelColumn.C);
-        Assert.Equal([1, 2, 4], vm.PanelRows.Select(r => r.Number));      // C: 40, 55, 90
+        var ascendingNumbers = vm.PanelRows.Select(r => r.Number).ToArray();
         await vm.SortByCommand.Execute(PanelColumn.C);
+
+        // Assert
+        Assert.Equal([1, 2, 4], ascendingNumbers);
         Assert.Equal([4, 2, 1], vm.PanelRows.Select(r => r.Number));
         Assert.Contains("C ↓", vm.SortText);
     }
 
-    /// <summary>Проверяемый сценарий: Копировать кладёт показанные строки как CSV номер X Y C.</summary>
     [Fact]
     public async Task Копировать_кладёт_показанные_строки_как_CSV_номер_X_Y_C()
     {
+        // Arrange
         var clipboard = new MemoryClipboardService();
         var vm = PanelModel(clipboard);
         vm.Chart.Polygons = [A];
         await vm.LoadPointsAsync([new(2, 2, 40), new(4, 2, 55)]);
         vm.Chart.Polygons = [A];
 
+        // Act
         await vm.CopyPanelCommand.Execute();
 
+        // Assert
         Assert.Equal("1;2;2;40\n2;4;2;55", clipboard.Text);   // пример из таблицы краёв
     }
 
-    /// <summary>Проверяемый сценарий: Удаление полигона из панели возвращает все точки и сбрасывает сортировку.</summary>
     [Fact]
     public async Task Удаление_полигона_из_панели_возвращает_все_точки_и_сбрасывает_сортировку()
     {
+        // Arrange
         var vm = PanelModel();
         vm.Chart.Polygons = [A];
         await vm.SortByCommand.Execute(PanelColumn.C);
         await vm.SortByCommand.Execute(PanelColumn.C);
 
+        // Act
         await vm.DeletePolygonCommand.Execute(vm.Chart.Polygons[0]);
 
+        // Assert
         Assert.Empty(vm.Chart.Polygons);
         Assert.Equal([1, 2, 3, 4], vm.PanelRows.Select(r => r.Number));
         Assert.Equal(PanelColumn.Number, vm.SortColumn);
     }
 
-    /// <summary>Проверяемый сценарий: Панель сворачивается и разворачивается.</summary>
     [Fact]
     public async Task Панель_сворачивается_и_разворачивается()
     {
+        // Arrange
         var vm = PanelModel();
 
+        // Act
         await vm.TogglePanelCommand.Execute();
-        Assert.False(vm.IsPanelOpen);
+        var wasOpenAfterFirstToggle = vm.IsPanelOpen;
         await vm.TogglePanelCommand.Execute();
+
+        // Assert
+        Assert.False(wasOpenAfterFirstToggle);
         Assert.True(vm.IsPanelOpen);
     }
 
-    /// <summary>Проверяемый сценарий: Перекрытие вложение и общая граница дают одну строку на точку.</summary>
     [Fact]
     public void Перекрытие_вложение_и_общая_граница_дают_одну_строку_на_точку()
     {
+        // Arrange
         var b = new PlotPolygon("B", [new(2, 0), new(6, 0), new(6, 4), new(2, 4)], Colors.Blue);
         var c = new PlotPolygon("C", [new(1, 1), new(2, 1), new(2, 2), new(1, 2)], Colors.Green);
+
+        // Act
         var rows = PolygonPointsService.Compute([new(2, 1, 10), new(3, 3, 20), new(1, 1, 30), new(8, 8, 40)], [A, b, c]);
+
+        // Assert
         Assert.Equal([1, 2, 3], rows.Select(row => row.Number));
         Assert.Equal(["A, B, C", "A, B", "A, C"], rows.Select(row => row.Polygon));
     }
@@ -184,10 +218,10 @@ public class PolygonPointsTests
         }
     }
 
-    /// <summary>Проверяемый сценарий: Отложенный ответ старого кадра не заменяет строки нового.</summary>
     [Fact]
     public void Отложенный_ответ_старого_кадра_не_заменяет_строки_нового()
     {
+        // Arrange
         var ui = new TestScheduler();
         var service = new ControlledService();
         using var model = new CrossPlotModel(service, ui);
@@ -196,12 +230,17 @@ public class PolygonPointsTests
         var oldRequest = service.Requests[^1];
         oldRequest.OnNext([new(1, 1, 1, 1, "")]);
         ui.AdvanceBy(1);
+
+        // Act
         model.SetPoints([new(2, 2, 2)]);
         oldRequest.OnNext([new(1, 99, 99, 99, "")]);
         ui.AdvanceBy(1);
-        Assert.DoesNotContain(model.PointsInPolygons, row => row.X == 99);
+        var rowsAfterStaleResponse = model.PointsInPolygons.ToArray();
         service.Requests[^1].OnNext([new(1, 2, 2, 2, "")]);
         ui.AdvanceBy(1);
+
+        // Assert
+        Assert.DoesNotContain(rowsAfterStaleResponse, row => row.X == 99);
         Assert.Equal(2, Assert.Single(model.PointsInPolygons).X);
     }
 }

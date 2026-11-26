@@ -17,10 +17,10 @@ public class MainViewModelTests
         public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
     }
 
-    /// <summary>Проверяемый сценарий: Ошибка в файле не меняет точки и показывает сообщение.</summary>
     [Fact]
     public async Task Ошибка_в_файле_не_меняет_точки_и_показывает_сообщение()
     {
+        // Arrange
         var good = new MainViewModel(new FakeDialogs("1;2;3\n4;5;6\n"));
         await good.OpenCsvCommand.Execute();
         var before = good.Chart.Points;
@@ -28,35 +28,42 @@ public class MainViewModelTests
         var vm = new MainViewModel(new FakeDialogs("1;2;3\na;5;6\n"));
         await vm.LoadPointsAsync(before);
         before = vm.Chart.Points;
+
+        // Act
         await vm.OpenCsvCommand.Execute();
 
+        // Assert
         Assert.Same(before, vm.Chart.Points);
         Assert.StartsWith("Строка 2: X не число", vm.Status);
     }
 
-    /// <summary>Проверяемый сценарий: Удачная загрузка показывает число точек.</summary>
     [Fact]
     public async Task Удачная_загрузка_показывает_число_точек()
     {
+        // Arrange
         var vm = new MainViewModel(new FakeDialogs("1;2;3\n4;5;6\n"));
 
+        // Act
         await vm.OpenCsvCommand.Execute();
 
+        // Assert
         Assert.Equal(2, vm.Chart.Points.Count);
         Assert.Equal("файл: загружено точек — 2", vm.Status);
     }
 
-    /// <summary>Проверяемый сценарий: Новые данные сбрасывают заданные диапазоны осей.</summary>
     [Fact]
     public async Task Новые_данные_сбрасывают_заданные_диапазоны_осей()
     {
+        // Arrange
         var vm = new MainViewModel(new FakeDialogs("1;2;3\n4;5;6\n"))
         {
             Chart = { XRange = new Chart.AxisRange(0, 100), YRange = new Chart.AxisRange(-1, 1) },
         };
 
+        // Act
         await vm.OpenCsvCommand.Execute();
 
+        // Assert
         Assert.Null(vm.Chart.XRange);
         Assert.Null(vm.Chart.YRange);
     }

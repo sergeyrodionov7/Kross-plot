@@ -14,10 +14,10 @@ namespace CrossPlot.Tests;
 
 public class SourceTests
 {
-    /// <summary>Проверяемый сценарий: Фоновая публикация копирует координаты и скрытие до возврата в UI.</summary>
     [Fact]
     public async Task Фоновая_публикация_копирует_координаты_и_скрытие_до_возврата_в_UI()
     {
+        // Arrange
         var ui = new TestScheduler();
         using var model = new CrossPlotModel(uiScheduler: ui);
         var source = new ConcurrentDictionary<long, PlotPoint>();
@@ -27,52 +27,60 @@ public class SourceTests
         ui.AdvanceBy(1);
         var generation = model.SourceGeneration;
 
+        // Act
         await Task.Run(() => model.NotifyChanged(generation, [20]), TestContext.Current.CancellationToken);
         source[20] = new(99, 99, 99);
         source.TryRemove(10, out _);
         ui.AdvanceBy(1);
 
+        // Assert
         Assert.Equal([10L, 20L], model.Frame.Snapshot.Keys);
         Assert.Equal(new PlotPoint(2, 3, 40), model.Frame.Snapshot.Points[1]);
         Assert.Equal([1], model.Frame.HiddenIndices);
     }
 
-    /// <summary>Проверяемый сценарий: Замена источника отсекает готовый кадр и уведомление старой работы.</summary>
     [Fact]
     public void Замена_источника_отсекает_готовый_кадр_и_уведомление_старой_работы()
     {
+        // Arrange
         var ui = new TestScheduler();
         using var model = new CrossPlotModel(uiScheduler: ui);
         model.Source = new ConcurrentDictionary<long, PlotPoint>([new(0, new(1, 1, 1))]);
         var oldGeneration = model.SourceGeneration;
         model.NotifyChanged(oldGeneration, [0]);
 
+        // Act
         model.Source = new ConcurrentDictionary<long, PlotPoint>([new(0, new(9, 9, 9))]);
         model.NotifyChanged(oldGeneration, [0]);
         ui.AdvanceBy(1);
 
+        // Assert
         Assert.Equal(new PlotPoint(9, 9, 9), Assert.Single(model.Frame.Snapshot.Points));
         Assert.Empty(model.Frame.HiddenIndices);
         Assert.Equal(model.SourceGeneration, model.Frame.Generation);
     }
 
-    /// <summary>Проверяемый сценарий: Dispose отменяет ожидающие публикации.</summary>
     [Fact]
     public void Dispose_отменяет_ожидающие_публикации()
     {
+        // Arrange
         var ui = new TestScheduler();
         var model = new CrossPlotModel(uiScheduler: ui);
         model.Source[0] = new(1, 2, 3);
         model.NotifyChanged(model.SourceGeneration);
+
+        // Act
         model.Dispose();
         ui.AdvanceBy(1);
+
+        // Assert
         Assert.Same(PlotFrame.Empty, model.Frame);
     }
 
-    /// <summary>Проверяемый сценарий: Привязанный контрол рисует новый кадр из фонового источника.</summary>
     [AvaloniaFact]
     public async Task Привязанный_контрол_рисует_новый_кадр_из_фонового_источника()
     {
+        // Arrange
         using var model = new CrossPlotModel(uiScheduler: new SynchronizationContextScheduler(
             SynchronizationContext.Current!));
         var plot = new CrossPlotControl { DataContext = model };
@@ -81,6 +89,8 @@ public class SourceTests
         try
         {
             window.Show();
+
+            // Act
             await Task.Run(() =>
             {
                 model.Source[10] = new(0, 0, 0);
@@ -90,6 +100,7 @@ public class SourceTests
             Dispatcher.UIThread.RunJobs();
             window.CaptureRenderedFrame();
 
+            // Assert
             Assert.Same(model.Frame, plot.Frame);
             Assert.Equal(2, plot.Frame!.Snapshot.Count);
             Assert.Contains(0, plot.Frame.HiddenIndices);

@@ -17,20 +17,23 @@ public class CsvPointWriterTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    /// <summary>Проверяемый сценарий: Пример из таблицы краёв выгрузка после пересчёта.</summary>
     [Fact]
     public async Task Пример_из_таблицы_краёв_выгрузка_после_пересчёта()
     {
+        // Arrange
         // Точка 2 эталона (3,25; −1; 100) пересчитана в (2; 2; 50).
+
+        // Act
         var text = await Write([new(1.5, 2, 40), new(2, 2, 50), new(0, 0, 0)]);
 
+        // Assert
         Assert.Equal("1.5;2;40\n2;2;50\n0;0;0\n", text.Replace("\r\n", "\n"));
     }
 
-    /// <summary>Проверяемый сценарий: Файл открывается обратно без потерь.</summary>
     [Fact]
     public async Task Файл_открывается_обратно_без_потерь()
     {
+        // Arrange
         var rnd = new Random(7);
         var points = Enumerable.Range(0, 1000)
             .Select(_ => new PlotPoint(rnd.NextDouble() * 2e6 - 1e6, rnd.NextDouble() * 1e-3, Math.Round(rnd.NextDouble() * 100, 3)))
@@ -38,20 +41,26 @@ public class CsvPointWriterTests
             .ToArray();
 
         using var stream = new MemoryStream();
+
+        // Act
         await CsvPointWriter.WriteAsync(stream, points);
         stream.Position = 0;
         var back = await CsvPointReader.ReadAsync(stream);
 
+        // Assert
         Assert.Equal(points, back);
     }
 
-    /// <summary>Проверяемый сценарий: Без отметки BOM.</summary>
     [Fact]
     public async Task Без_отметки_BOM()
     {
+        // Arrange
         using var stream = new MemoryStream();
+
+        // Act
         await CsvPointWriter.WriteAsync(stream, [new(1, 2, 3)]);
 
+        // Assert
         Assert.NotEqual(0xEF, stream.ToArray()[0]);
     }
 
@@ -88,18 +97,22 @@ public class CsvPointWriterTests
         public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
     }
 
-    /// <summary>Проверяемый сценарий: Команда выгрузки недоступна без точек и пишет текущие точки.</summary>
     [Fact]
     public async Task Команда_выгрузки_недоступна_без_точек_и_пишет_текущие_точки()
     {
+        // Arrange
         var dialogs = new MemoryDialogs();
         var vm = new MainViewModel(dialogs);
-        Assert.False(((ICommand)vm.ExportCsvCommand).CanExecute(null));
+        var canExportWithoutPoints = ((ICommand)vm.ExportCsvCommand).CanExecute(null);
 
+        // Act
         await vm.LoadPointsAsync([new(1.5, 2, 40), new(0, 0, 0)]);
-        Assert.True(((ICommand)vm.ExportCsvCommand).CanExecute(null));
+        var canExportWithPoints = ((ICommand)vm.ExportCsvCommand).CanExecute(null);
         await vm.ExportCsvCommand.Execute();
 
+        // Assert
+        Assert.False(canExportWithoutPoints);
+        Assert.True(canExportWithPoints);
         Assert.Equal("1.5;2;40\n0;0;0\n", Encoding.UTF8.GetString(dialogs.Saved.ToArray()).Replace("\r\n", "\n"));
         Assert.Equal("Выгружено точек — 2", vm.Status);
     }

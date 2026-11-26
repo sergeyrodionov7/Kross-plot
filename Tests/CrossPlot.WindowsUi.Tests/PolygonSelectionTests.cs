@@ -16,6 +16,10 @@ public sealed class PolygonSelectionTests
 {
     private static readonly TimeSpan UiTimeout = TimeSpan.FromSeconds(15);
 
+    /// <summary>
+    /// Загружает пять фиксированных точек, выделяет полигон мышью и сверяет все колонки
+    /// двух оставшихся строк в правой панели, включая имя полигона.
+    /// </summary>
     [Fact]
     public void Полигон_оставляет_в_правой_панели_только_свои_точки()
     {
@@ -67,6 +71,10 @@ public sealed class PolygonSelectionTests
         }
     }
 
+    /// <summary>Переводит относительные координаты в экранные пиксели и щёлкает мышью.</summary>
+    /// <param name="bounds">Границы графика в экранных координатах.</param>
+    /// <param name="x">Доля ширины от левого края, от 0 до 1.</param>
+    /// <param name="y">Доля высоты от верхнего края, от 0 до 1.</param>
     private static void ClickAt(Rectangle bounds, double x, double y)
     {
         var point = new Point(bounds.Left + (int)Math.Round(bounds.Width * x),
@@ -74,9 +82,14 @@ public sealed class PolygonSelectionTests
         Mouse.Click(point);
     }
 
+    /// <summary>Возвращает строки из дерева UI Automation, ограничивая поиск списком правой панели.</summary>
     private static AutomationElement[] FindRows(AutomationElement list) =>
         list.FindAllDescendants(list.ConditionFactory.ByAutomationId("PointRow"));
 
+    /// <summary>
+    /// Читает отображаемый текст пяти ячеек одной строки.
+    /// Поиск ограничен строкой, потому что идентификаторы колонок повторяются.
+    /// </summary>
     private static PointRow ReadRow(AutomationElement row) => new(
         FindById(row, "PointNumber").Name,
         FindById(row, "PointX").Name,
@@ -84,13 +97,24 @@ public sealed class PolygonSelectionTests
         FindById(row, "PointC").Name,
         FindById(row, "PointPolygon").Name);
 
+    /// <summary>
+    /// Ищет дочерний элемент по AutomationId и повторяет поиск, пока окно или список обновляется.
+    /// При тайм-ауте сообщает, какой элемент не найден.
+    /// </summary>
     private static AutomationElement FindById(AutomationElement parent, string id) =>
         Retry.WhileNull(() => parent.FindFirstDescendant(id), UiTimeout).Result
             ?? throw new InvalidOperationException($"UI Automation не нашла элемент «{id}».");
 
+    /// <summary>
+    /// Опрашивает интерфейс до наступления нужного состояния. При тайм-ауте сообщает, чего ждал тест.
+    /// </summary>
     private static void WaitFor(Func<bool> condition, string message) =>
         Retry.WhileFalse(condition, UiTimeout, throwOnTimeout: true, timeoutMessage: message);
 
+    /// <summary>
+    /// Поднимается от каталога тестовой сборки до корня решения и находит Cross-plot.exe
+    /// в той же конфигурации сборки, в которой собран тест.
+    /// </summary>
     private static string FindBuiltApplication()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -105,5 +129,6 @@ public sealed class PolygonSelectionTests
             : throw new FileNotFoundException("Не удалось найти собранный Cross-plot.exe для Windows.", path);
     }
 
+    /// <summary>Отображаемые значения строки панели в порядке её колонок.</summary>
     private sealed record PointRow(string Number, string X, string Y, string C, string Polygon);
 }

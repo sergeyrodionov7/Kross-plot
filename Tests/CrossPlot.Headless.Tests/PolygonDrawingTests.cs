@@ -9,11 +9,10 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CrossPlot.Chart;
 using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
-using CrossPlot.ViewModels;
 
-namespace CrossPlot.Tests;
+namespace CrossPlot.Headless.Tests;
 
-/// <summary>Рисование и удаление полигонов в контроле (задача T10, история US-4, сценарии 1, 2 и 4).</summary>
+/// <summary>Проверяет рисование и удаление полигонов в контроле Avalonia.</summary>
 public class PolygonDrawingTests
 {
     // Оси по данным 0…10 по обеим осям — удобно ставить вершины в «круглых» местах.
@@ -199,48 +198,6 @@ public class PolygonDrawingTests
 
         // Assert
         Assert.Empty(plot.DraftVertices);
-    }
-
-    [Fact]
-    public async Task Выбор_цвета_и_режима_полигона_в_модели()
-    {
-        // Arrange
-        var vm = new MainViewModel();
-
-        // Act
-        await vm.SetPolygonColorCommand.Execute(Colors.Blue);
-        vm.IsPolygonMode = true;
-
-        // Assert
-        Assert.Equal(Colors.Blue, vm.Chart.PolygonColor);
-        Assert.Equal(CrossPlotMode.Polygon, vm.Chart.Mode);
-        Assert.False(vm.IsZoomMode);
-    }
-
-    /// <summary>Диалог-заглушка: «пользователь открыл» файл с двумя точками.</summary>
-    private sealed class OneFileDialogs : Services.IFileDialogService
-    {
-        /// <summary>Отдаёт файл с точками (1; 2; 3) и (4; 5; 6).</summary>
-        public Task<Stream?> OpenCsvAsync() => Task.FromResult<Stream?>(new MemoryStream("1;2;3\n4;5;6\n"u8.ToArray()));
-
-        /// <summary>Сохранение в этих тестах не нужно: как будто диалог закрыли.</summary>
-        public Task<Stream?> SaveCsvAsync() => Task.FromResult<Stream?>(null);
-    }
-
-    [Fact]
-    public async Task Новый_файл_убирает_полигоны_старых_данных()
-    {
-        // Arrange
-        var vm = new MainViewModel(new OneFileDialogs())
-        {
-            Chart = { Polygons = [new PlotPolygon("A", [new(0, 0), new(1, 0), new(0, 1)], Colors.Red)] },
-        };
-
-        // Act
-        await vm.OpenCsvCommand.Execute();
-
-        // Assert
-        Assert.Empty(vm.Chart.Polygons);
     }
 
     [AvaloniaFact]

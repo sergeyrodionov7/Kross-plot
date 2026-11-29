@@ -1,9 +1,9 @@
 using Avalonia;
 using Avalonia.Headless;
 
-[assembly: AvaloniaTestApplication(typeof(CrossPlot.Tests.TestApp))]
+[assembly: AvaloniaTestApplication(typeof(CrossPlot.Headless.Tests.TestApp))]
 
-namespace CrossPlot.Tests;
+namespace CrossPlot.Headless.Tests;
 
 /// <summary>
 /// Запуск Avalonia без окна для тестов с атрибутом [AvaloniaFact]: настоящая тема и отрисовка Skia,

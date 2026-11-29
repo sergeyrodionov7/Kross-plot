@@ -5,12 +5,12 @@ using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using CrossPlot.Chart;
-using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 using CrossPlot.Services;
 using CrossPlot.ViewModels;
 using CrossPlot.Views;
+using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 
-namespace CrossPlot.Tests;
+namespace CrossPlot.Headless.Tests;
 
 /// <summary>Раскладка главного окна (US-4, сценарий 5): свёрнутая панель отдаёт место графику.</summary>
 public class WindowLayoutTests

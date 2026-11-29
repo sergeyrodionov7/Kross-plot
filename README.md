@@ -8,7 +8,8 @@
 | --- | --- |
 | `CrossPlot.Chart` | Контрол Skia, модель интерфейса, Source/NotifyChanged, кадр и геометрия полигонов |
 | `Cross-plot.csproj` | Окно, открытый конкурентный словарь, пакетные работы, C#-скрипт, CSV и журнал |
-| `Tests/CrossPlot.Tests` | xUnit 3, виртуальное время, проверки реальных потоков и Avalonia.Headless |
+| `Tests/CrossPlot.Tests` | Обычные тесты xUnit 3 для модели, CSV, геометрии, реактивных потоков и скриптов |
+| `Tests/CrossPlot.Headless.Tests` | Тесты контролов Avalonia без видимого окна, включая ввод и отрисовку Skia |
 | `Tests/CrossPlot.WindowsUi.Tests` | FlaUI + UIA3, сквозной тест полигона в окне Windows |
 
 API библиотеки описан в [CrossPlot.Chart/README.md](CrossPlot.Chart/README.md).
@@ -21,6 +22,13 @@ API библиотеки описан в [CrossPlot.Chart/README.md](CrossPlot.C
 dotnet build Cross-plot.slnx
 dotnet test Cross-plot.slnx
 dotnet run --project Cross-plot.csproj -- путь/к/файлу.csv
+```
+
+Обычные тесты и тесты Avalonia.Headless можно запускать отдельно:
+
+```bash
+dotnet test Tests/CrossPlot.Tests/CrossPlot.Tests.csproj
+dotnet test Tests/CrossPlot.Headless.Tests/CrossPlot.Headless.Tests.csproj
 ```
 
 Сквозной тест выделения полигона запускается отдельно в разблокированной графической сессии Windows с .NET 10 SDK. Пока тест идёт, не перехватывайте мышь и клавиатуру: FlaUI управляет настоящим окном приложения.

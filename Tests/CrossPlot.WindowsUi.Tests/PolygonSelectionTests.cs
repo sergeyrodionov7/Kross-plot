@@ -64,6 +64,7 @@ public sealed class PolygonSelectionTests
             // Assert
             // Сверяем отображаемый текст всех ячеек, включая номер исходной строки и имя полигона.
             Assert.Equal(expectedRows, actualRows);
+            Thread.Sleep(TimeSpan.FromSeconds(5));
         }
         finally
         {

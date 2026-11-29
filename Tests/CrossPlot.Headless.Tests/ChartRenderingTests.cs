@@ -1,17 +1,58 @@
 using System.Diagnostics;
 using System.Reactive.Concurrency;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using CrossPlot.Chart;
 using CrossPlot.Services;
 using Microsoft.Reactive.Testing;
 using ReactiveUI;
 using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 
-namespace CrossPlot.Tests;
+namespace CrossPlot.Headless.Tests;
 
-[Collection(RealTimeCollection.Name)]
+public class SourceTests
+{
+    [AvaloniaFact]
+    public async Task Привязанный_контрол_рисует_новый_кадр_из_фонового_источника()
+    {
+        // Arrange
+        using var model = new CrossPlotModel(uiScheduler: new SynchronizationContextScheduler(
+            SynchronizationContext.Current!));
+        var plot = new CrossPlotControl { DataContext = model };
+        plot.Bind(CrossPlotControl.FrameProperty, new Binding(nameof(CrossPlotModel.Frame)));
+        var window = new Window { Width = 800, Height = 600, Content = plot };
+        try
+        {
+            window.Show();
+
+            // Act
+            await Task.Run(() =>
+            {
+                model.Source[10] = new(0, 0, 0);
+                model.Source[20] = new(10, 10, 100);
+                model.NotifyChanged(model.SourceGeneration, [10]);
+            }, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+            window.CaptureRenderedFrame();
+
+            // Assert
+            Assert.Same(model.Frame, plot.Frame);
+            Assert.Equal(2, plot.Frame!.Snapshot.Count);
+            Assert.Contains(0, plot.Frame.HiddenIndices);
+            Assert.True(plot.DataToScreen(10, 10).X > plot.DataToScreen(0, 0).X);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+}
+
+[Collection(ChartRenderingLoadCollection.Name)]
 public class LoadTests
 {
     [AvaloniaFact]
@@ -51,4 +92,11 @@ public class LoadTests
         }
         finally { window.Close(); }
     }
+}
+
+/// <summary>Нагрузочный сценарий отрисовки выполняется отдельно от остальных headless-тестов.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class ChartRenderingLoadCollection
+{
+    public const string Name = "Нагрузка отрисовки";
 }

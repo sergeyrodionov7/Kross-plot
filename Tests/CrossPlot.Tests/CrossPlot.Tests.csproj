@@ -9,11 +9,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
 
-  <!-- xUnit 3: его требует Avalonia.Headless.XUnit — запуск Avalonia без окна для тестов контрола. -->
+  <!-- Обычные тесты xUnit не запускают Headless-платформу Avalonia. -->
   <ItemGroup>
-    <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.5" />
-    <PackageReference Include="Avalonia.Skia" Version="12.1.5" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.5" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Microsoft.Reactive.Testing" Version="7.0.0" />

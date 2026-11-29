@@ -10,7 +10,7 @@ using Avalonia.Threading;
 using CrossPlot.Chart;
 using CrossPlotControl = global::CrossPlot.Chart.CrossPlot;
 
-namespace CrossPlot.Tests;
+namespace CrossPlot.Headless.Tests;
 
 /// <summary>Правка шкалы мышью в контроле (задача T6, история US-2, сценарии 2 и 3).</summary>
 public class ScaleEditingTests

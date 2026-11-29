@@ -1,5 +1,7 @@
 using Avalonia.Media;
 using CrossPlot.Chart;
+using CrossPlot.Services.Scripting;
+using SkiaSharp;
 
 namespace CrossPlot.Tests;
 
@@ -206,5 +208,140 @@ public class ColorScaleTests
         Assert.Equal(Blue, one.ColorAt(0)); // одна опора — сплошной цвет
         Assert.False(one.CanRemove);
         Assert.IsType<InvalidOperationException>(error);
+    }
+}
+
+/// <summary>Шрифт имён полигонов: кириллица читается и там, где в системном шрифте её нет (T22, US-8, сценарий 2).</summary>
+public class NameTypefaceTests
+{
+    // Символ из области частного использования: его нет ни в одном обычном шрифте.
+    private const string Missing = "";
+
+    [Fact]
+    public void Если_все_символы_есть_в_основном_шрифте_запасной_не_ищется()
+    {
+        // Arrange
+        var primary = SKTypeface.Default;
+        var asked = false;
+
+        // Act
+        var result = NameTypeface.For("AB P27", primary, _ => { asked = true; return null; });
+
+        // Assert
+        Assert.Same(primary, result);
+        Assert.False(asked);
+    }
+
+    [Fact]
+    public void Если_символа_нет_берётся_шрифт_в_котором_он_есть()
+    {
+        // Arrange
+        var primary = SKTypeface.Default;
+        // Не освобождаем: Skia может отдать общий системный объект шрифта.
+        var fallback = SKTypeface.FromFamilyName(null, SKFontStyle.Italic);
+        int? askedFor = null;
+
+        // Act
+        var result = NameTypeface.For("A" + Missing, primary, c => { askedFor = c; return fallback; });
+
+        // Assert
+        Assert.Same(fallback, result);
+        Assert.Equal(0xE000, askedFor);
+    }
+
+    [Fact]
+    public void Если_запасного_шрифта_нет_остаётся_основной()
+    {
+        // Arrange
+        var primary = SKTypeface.Default;
+
+        // Act
+        var result = NameTypeface.For(Missing, primary, _ => null);
+
+        // Assert
+        Assert.Same(primary, result);
+    }
+
+    [Fact]
+    public void Для_кириллического_имени_выбранный_шрифт_содержит_кириллицу()
+    {
+        // Arrange
+        var text = "Полигон Ж";
+
+        // Act
+        var typeface = NameTypeface.For(text);
+
+        // Assert
+        Assert.True(typeface.ContainsGlyph('Ж'));
+        Assert.True(typeface.ContainsGlyph('П'));
+    }
+}
+
+public class NormalizeTests
+{
+    [Theory]
+    [InlineData(-0.01, 0)]
+    [InlineData(100.01, 0)]
+    [InlineData(0, 0)]
+    [InlineData(100, 100)]
+    [InlineData(42, 42)]
+    [InlineData(double.MaxValue, 0)]
+    public void Нормализация_сохраняет_координаты(double c, double expected)
+    {
+        // Arrange
+        // Входное и ожидаемое C заданы в InlineData.
+
+        // Act
+        var point = new PlotPoint(1, 2, c).Normalize();
+
+        // Assert
+        Assert.Equal(new PlotPoint(1, 2, expected), point);
+    }
+
+    /// <summary>Проверяет отказ нормализации для NaN и обеих бесконечностей вместо их замены нулём.</summary>
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void Нечисловое_C_остаётся_ошибкой(double c)
+    {
+        // Arrange
+        // Недопустимое C задано в InlineData.
+
+        // Act
+        var error = Record.Exception(() => { _ = new PlotPoint(1, 2, c).Normalize(); });
+
+        // Assert
+        Assert.IsType<ArgumentException>(error);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public void Шкала_для_вышедшего_значения_возвращает_цвет_нуля(double c)
+    {
+        // Arrange
+        var scale = new ColorScale([new(0, Colors.Red), new(100, Colors.Blue)]);
+
+        // Act
+        var color = scale.ColorAt(c);
+
+        // Assert
+        Assert.Equal(Colors.Red, color);
+    }
+
+    [Fact]
+    public async Task Скрипт_возвращает_C_к_нулю()
+    {
+        // Arrange
+        var (script, errors) = PointScript.Compile("return Point(x+1,y+2,101);");
+        var compiledScript = script ?? throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
+
+        // Act
+        var point = await compiledScript.RunAsync(new(1, 2, 50), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(errors);
+        Assert.Equal(new PlotPoint(2, 4, 0), point);
     }
 }

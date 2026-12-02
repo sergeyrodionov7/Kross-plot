@@ -19,6 +19,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Cross-plot.csproj" />
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <None Include="../CrossPlot.WindowsUi.Tests/Fixtures/PolygonSelection.csv"
+          Link="Fixtures/PolygonSelection.csv" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
     <!-- Команды ReactiveUI возвращают IObservable, который тесты ожидают через await. -->
     <Using Include="System.Reactive.Linq" />

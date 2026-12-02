@@ -79,6 +79,28 @@ public class PolygonDrawingTests
     }
 
     [AvaloniaFact]
+    public void Полигон_выделяет_ровно_заданные_точки()
+    {
+        // Arrange
+        PointRef[] expected = [new(3, 2, 2, 40, "A"), new(4, 4, 2, 55, "A")];
+        var (window, plot) = Show();
+        try
+        {
+            // Act
+            Click(window, plot, 1, 1);
+            Click(window, plot, 5, 1);
+            Click(window, plot, 5, 3);
+            Click(window, plot, 1, 3);
+            Key(window, PhysicalKey.Enter);
+            var selected = PolygonPointsService.Compute(Points, plot.Polygons).ToArray();
+
+            // Assert
+            Assert.Equal(expected, selected);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Вершина_внутри_другого_полигона_принимается()
     {
         // Arrange

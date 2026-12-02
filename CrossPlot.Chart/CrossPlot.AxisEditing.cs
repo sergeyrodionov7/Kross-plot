@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -46,6 +47,7 @@ public partial class CrossPlot
             Padding = new Thickness(4, 2),
             FontSize = 12,
         };
+        AutomationProperties.SetAutomationId(_editor, "AxisEditor");
         _editor.KeyDown += OnEditorKeyDown;
         _editor.LostFocus += (_, _) => CancelEdit();
         // Поле и панель полигона — дочерние элементы контрола: рисуются поверх графика и получают ввод.

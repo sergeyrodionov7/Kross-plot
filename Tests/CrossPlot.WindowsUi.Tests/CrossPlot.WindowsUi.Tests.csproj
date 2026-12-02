@@ -14,6 +14,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <!-- Тест запускает отдельный процесс. Приложение нужно собрать, но его код тест не загружает. -->
     <ProjectReference Include="../../Cross-plot.csproj" ReferenceOutputAssembly="false" />
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <None Update="Fixtures/PolygonSelection.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

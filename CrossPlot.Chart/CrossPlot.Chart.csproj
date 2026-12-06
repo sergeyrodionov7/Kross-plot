@@ -10,6 +10,7 @@
   <!-- Тестам нужен доступ к внутренним методам контрола (например, где лежит подпись оси). -->
   <ItemGroup>
     <InternalsVisibleTo Include="CrossPlot.Tests" />
+    <InternalsVisibleTo Include="CrossPlot.Headless.Tests" />
   </ItemGroup>
 
   <ItemGroup>

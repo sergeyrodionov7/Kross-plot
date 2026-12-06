@@ -8,7 +8,9 @@
 | --- | --- |
 | `CrossPlot.Chart` | Контрол Skia, модель интерфейса, Source/NotifyChanged, кадр и геометрия полигонов |
 | `Cross-plot.csproj` | Окно, открытый конкурентный словарь, пакетные работы, C#-скрипт, CSV и журнал |
-| `Tests/CrossPlot.Tests` | xUnit 3, виртуальное время, проверки реальных потоков и Avalonia.Headless |
+| `Tests/CrossPlot.Tests` | Обычные тесты xUnit 3 для модели, CSV, геометрии, реактивных потоков и скриптов |
+| `Tests/CrossPlot.Headless.Tests` | Тесты контролов Avalonia без видимого окна, включая ввод и отрисовку Skia |
+| `Tests/CrossPlot.WindowsUi.Tests` | FlaUI + UIA3, сквозные проверки полигона и приближения в окне Windows |
 
 API библиотеки описан в [CrossPlot.Chart/README.md](CrossPlot.Chart/README.md).
 
@@ -18,9 +20,39 @@ API библиотеки описан в [CrossPlot.Chart/README.md](CrossPlot.C
 
 ```bash
 dotnet build Cross-plot.slnx
-dotnet test Cross-plot.slnx
 dotnet run --project Cross-plot.csproj -- путь/к/файлу.csv
 ```
+
+Обычные тесты и тесты Avalonia.Headless можно запускать отдельно:
+
+```bash
+dotnet test Tests/CrossPlot.Tests/CrossPlot.Tests.csproj
+dotnet test Tests/CrossPlot.Headless.Tests/CrossPlot.Headless.Tests.csproj
+```
+
+Сквозные тесты FlaUI запускаются в разблокированной графической сессии Windows с .NET 10 SDK. Пока они идут, не перехватывайте мышь и клавиатуру: FlaUI управляет настоящим окном приложения.
+
+```powershell
+dotnet test Tests/CrossPlot.WindowsUi.Tests/CrossPlot.WindowsUi.Tests.csproj
+```
+
+Оба UI-проекта используют один CSV и проверяют два сценария: выделение точек полигоном и приближение через ввод крайних значений X и Y. Для выбора сценария используйте `--filter Scenario=Polygon` или `--filter Scenario=AxisZoom`.
+
+В одной headless-сессии интерфейс обслуживает один диспетчер. Для параллельного запуска именно этих двух сценариев Headless можно использовать два тестовых процесса:
+
+```bash
+project=Tests/CrossPlot.Headless.Tests/CrossPlot.Headless.Tests.csproj
+dotnet build "$project" || exit 1
+dotnet test "$project" --no-build --filter Scenario=Polygon & polygon_pid=$!
+dotnet test "$project" --no-build --filter Scenario=AxisZoom & zoom_pid=$!
+polygon_result=0
+zoom_result=0
+wait "$polygon_pid" || polygon_result=$?
+wait "$zoom_pid" || zoom_result=$?
+test "$polygon_result" -eq 0 && test "$zoom_result" -eq 0
+```
+
+FlaUI запускает оба сценария последовательно в одной Windows-сессии, поскольку у них общие мышь, клавиатура и фокус. Для одновременного выполнения запустите по одному сценарию с указанными фильтрами в двух независимых графических сессиях, например на разных Windows ВМ.
 
 Публикация приложения под Windows или Linux выполняется с соответствующим RID.
 

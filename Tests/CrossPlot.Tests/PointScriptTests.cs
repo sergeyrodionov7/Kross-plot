@@ -25,118 +25,154 @@ public class PointScriptTests
         return script!;
     }
 
-    /// <summary>Проверяемый сценарий: Шаблон компилируется и сдвигает x на 1.</summary>
     [Fact]
     public async Task Шаблон_компилируется_и_сдвигает_x_на_1()
     {
+        // Arrange
         var script = Compile(PointScript.Template);
 
+        // Act
         var result = await script.RunAsync(new PlotPoint(1.5, 2, 40), CancellationToken.None);
 
+        // Assert
         Assert.Equal(new PlotPoint(2.5, 2, 40), result);
     }
 
-    /// <summary>Проверяемый сценарий: Доступны функции Math без приставки.</summary>
     [Fact]
     public async Task Доступны_функции_Math_без_приставки()
     {
+        // Arrange
         var script = Compile("return Point(Round(Sqrt(x), 3), Max(y, 0), Min(c * 2, 100));");
 
+        // Act
         var result = await script.RunAsync(new PlotPoint(2, -5, 70), CancellationToken.None);
 
+        // Assert
         Assert.Equal(new PlotPoint(1.414, 0, 100), result);
     }
 
-    /// <summary>Проверяемый сценарий: Ошибка компиляции с номером строки пользователя.</summary>
     [Fact]
     public void Ошибка_компиляции_с_номером_строки_пользователя()
     {
-        var (script, errors) = PointScript.Compile("var k = 2;\nreturn Point(x * k, y, cc);");
+        // Arrange
+        var code = "var k = 2;\nreturn Point(x * k, y, cc);";
 
+        // Act
+        var (script, errors) = PointScript.Compile(code);
+
+        // Assert
         Assert.Null(script);
         var error = Assert.Single(errors);
         Assert.StartsWith("Строка 2:", error);
         Assert.Contains("cc", error);
     }
 
-    /// <summary>Проверяемый сценарий: Исключение в скрипте понятная ошибка а не падение.</summary>
     [Fact]
     public async Task Исключение_в_скрипте_понятная_ошибка_а_не_падение()
     {
+        // Arrange
         var script = Compile("if (x > 1) throw new InvalidOperationException(\"слишком большой x\"); return Point(x, y, c);");
 
-        Assert.Equal(new PlotPoint(1, 0, 0), await script.RunAsync(new PlotPoint(1, 0, 0), CancellationToken.None));
-        var error = await Assert.ThrowsAsync<ScriptStepException>(() => script.RunAsync(new PlotPoint(5, 0, 0), CancellationToken.None));
+        // Act
+        var firstPoint = await script.RunAsync(new PlotPoint(1, 0, 0), CancellationToken.None);
+        var exception = await Record.ExceptionAsync(() => script.RunAsync(new PlotPoint(5, 0, 0), CancellationToken.None));
+
+        // Assert
+        Assert.Equal(new PlotPoint(1, 0, 0), firstPoint);
+        var error = Assert.IsType<ScriptStepException>(exception);
         Assert.Contains("слишком большой x", error.Message);
     }
 
-    /// <summary>Проверяемый сценарий: Бесконечный цикл останавливается по пределу времени.</summary>
     [Fact]
     public async Task Бесконечный_цикл_останавливается_по_пределу_времени()
     {
+        // Arrange
         var script = Compile("while (true) { x = x + 1; } return Point(x, y, c);", HangLimit);
         var watch = Stopwatch.StartNew();
 
-        var error = await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
+        // Act
+        var exception = await Record.ExceptionAsync(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
+
+        // Assert
+        var error = Assert.IsType<ScriptTimeoutException>(exception);
 
         Assert.StartsWith("Шаг скрипта дольше", error.Message);
         Assert.InRange(watch.Elapsed, HangLimit, HangLimit + TimeSpan.FromSeconds(2));
     }
 
-    /// <summary>Проверяемый сценарий: Бесконечный for и вложенный цикл тоже.</summary>
     [Fact]
     public async Task Бесконечный_for_и_вложенный_цикл_тоже()
     {
+        // Arrange
         var script = Compile("for (;;) { for (var i = 0; i < 10; i++) { y += i; } } return Point(x, y, c);", HangLimit);
 
-        await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
+        // Act
+        var error = await Record.ExceptionAsync(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
+
+        // Assert
+        Assert.IsType<ScriptTimeoutException>(error);
     }
 
-    /// <summary>Проверяемый сценарий: Долгое ожидание без цикла бросается по пределу.</summary>
     [Fact]
     public async Task Долгое_ожидание_без_цикла_бросается_по_пределу()
     {
+        // Arrange
         var script = Compile("System.Threading.Thread.Sleep(3000); return Point(x, y, c);", HangLimit);
         var watch = Stopwatch.StartNew();
 
-        await Assert.ThrowsAsync<ScriptTimeoutException>(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
+        // Act
+        var error = await Record.ExceptionAsync(() => script.RunAsync(new PlotPoint(0, 0, 0), CancellationToken.None));
+
+        // Assert
+        Assert.IsType<ScriptTimeoutException>(error);
 
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"ждали {watch.Elapsed}");
     }
 
-    /// <summary>Проверяемый сценарий: Остановка пересчёта это отмена а не ошибка скрипта.</summary>
     [Fact]
     public async Task Остановка_пересчёта_это_отмена_а_не_ошибка_скрипта()
     {
+        // Arrange
         // «Стоп» нажимаем сразу после запуска шага, без таймера: таймер на загруженной машине (CI, два ядра)
         // опаздывал больше чем на 2 с, и вместо остановки срабатывал предел шага.
         var (script, _) = PointScript.Compile("while (true) { } return Point(x, y, c);");
         using var stop = new CancellationTokenSource();
 
+        // Act
         var run = script!.RunAsync(new PlotPoint(0, 0, 0), stop.Token);
         stop.Cancel();
+        var exception = await Record.ExceptionAsync(() => run);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+        // Assert
+        Assert.IsAssignableFrom<OperationCanceledException>(exception);
     }
 
-    /// <summary>Проверяемый сценарий: Неподходящий результат понятная ошибка.</summary>
     [Theory]
     [InlineData("return Point(double.NaN, y, c);", "не число")]
     public async Task Неподходящий_результат_понятная_ошибка(string code, string expected)
     {
+        // Arrange
         var script = Compile(code);
 
-        var error = await Assert.ThrowsAsync<ScriptStepException>(() => script.RunAsync(new PlotPoint(0, 0, 50), CancellationToken.None));
+        // Act
+        var exception = await Record.ExceptionAsync(() => script.RunAsync(new PlotPoint(0, 0, 50), CancellationToken.None));
+
+        // Assert
+        var error = Assert.IsType<ScriptStepException>(exception);
 
         Assert.Contains(expected, error.Message);
     }
 
-    /// <summary>Проверяемый сценарий: В каждый цикл вставляется проверка отмены.</summary>
     [Fact]
     public void В_каждый_цикл_вставляется_проверка_отмены()
     {
-        var guarded = PointScript.InsertCancellationChecks("while (a) b(); do { c(); } while (d); foreach (var e in f) g();");
+        // Arrange
+        var code = "while (a) b(); do { c(); } while (d); foreach (var e in f) g();";
 
+        // Act
+        var guarded = PointScript.InsertCancellationChecks(code);
+
+        // Assert
         Assert.Equal(3, guarded.Split("__ct.ThrowIfCancellationRequested();").Length - 1);
     }
 }

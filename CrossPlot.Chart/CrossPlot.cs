@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Media;
@@ -33,6 +34,9 @@ public partial class CrossPlot : Control
     }
 
     private IReadOnlyList<PlotPoint> DisplayPoints => Frame?.Snapshot.Points ?? Points ?? [];
+
+    /// <summary>Представляет график в дереве доступности. Точки рисуются через Skia внутри одного контрола.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new ChartAutomationPeer(this);
 
     /// <summary>Точки графика; C — от 0 до 100.</summary>
     public static readonly StyledProperty<IReadOnlyList<PlotPoint>?> PointsProperty =

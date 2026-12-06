@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Tests/">
     <Project Path="Tests/CrossPlot.Tests/CrossPlot.Tests.csproj" />
+    <Project Path="Tests/CrossPlot.Headless.Tests/CrossPlot.Headless.Tests.csproj" />
   </Folder>
   <Project Path="Cross-plot.csproj" />
   <Project Path="CrossPlot.Chart/CrossPlot.Chart.csproj" />

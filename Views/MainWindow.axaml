@@ -27,6 +27,7 @@
             <Button Content="Сбросить масштаб" Command="{Binding ResetZoomCommand}"
                     ToolTip.Tip="Вернуть оси к данным: снова видны все точки" />
             <ToggleButton Content="Выделить полигон" IsChecked="{Binding IsPolygonMode}"
+                          AutomationProperties.AutomationId="PolygonMode"
                           ToolTip.Tip="Щелчками ставьте вершины, Enter — замкнуть, Esc — отменить, Backspace — убрать последнюю вершину. Правый щелчок по полигону — удалить." />
             <Button ToolTip.Tip="Цвет следующего полигона">
                 <Border Width="18" Height="18" CornerRadius="3" BorderBrush="#666" BorderThickness="1">
@@ -149,7 +150,8 @@
                     <Button DockPanel.Dock="Right" Content="Свернуть ▶" Command="{Binding TogglePanelCommand}" />
                     <Button DockPanel.Dock="Right" Margin="0,0,6,0" Content="Копировать" Command="{Binding CopyPanelCommand}"
                             ToolTip.Tip="Положить показанные строки в буфер обмена: номер;X;Y;C" />
-                    <TextBlock Text="{Binding PanelTitle}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding PanelTitle}" AutomationProperties.AutomationId="PointPanelTitle"
+                               FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
 
                 <!-- Полигоны: цвет, имя и кнопка удаления. -->
@@ -196,21 +198,28 @@
                     <Button Grid.Column="4" Content="Полигон" Command="{Binding SortByCommand}" CommandParameter="{x:Static vm:PanelColumn.Polygon}" />
                 </Grid>
 
-                <ListBox ItemsSource="{Binding PanelRows}" Margin="0,4,0,0">
+                <ListBox ItemsSource="{Binding PanelRows}" AutomationProperties.AutomationId="PointRows" Margin="0,4,0,0">
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem">
+                            <Setter Property="AutomationProperties.AutomationId" Value="PointRow" />
                             <Setter Property="Padding" Value="0,1" />
                             <Setter Property="MinHeight" Value="0" />
                         </Style>
                     </ListBox.Styles>
                     <ListBox.ItemTemplate>
+                        <!-- Идентификаторы ячеек одинаковы у всех строк. UI Automation ищет ячейки внутри конкретной строки. -->
                         <DataTemplate x:DataType="chart:PointRef">
                             <Grid ColumnDefinitions="52,74,74,52,*">
-                                <TextBlock Grid.Column="0" Margin="4,0" Text="{Binding Number}" />
-                                <TextBlock Grid.Column="1" Margin="4,0" Text="{Binding X, StringFormat={}{0:G6}}" />
-                                <TextBlock Grid.Column="2" Margin="4,0" Text="{Binding Y, StringFormat={}{0:G6}}" />
-                                <TextBlock Grid.Column="3" Margin="4,0" Text="{Binding C, StringFormat={}{0:G4}}" />
-                                <TextBlock Grid.Column="4" Margin="4,0" Text="{Binding Polygon}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="0" Margin="4,0" Text="{Binding Number}"
+                                           AutomationProperties.AutomationId="PointNumber" AutomationProperties.AccessibilityView="Content" />
+                                <TextBlock Grid.Column="1" Margin="4,0" Text="{Binding X, StringFormat={}{0:G6}}"
+                                           AutomationProperties.AutomationId="PointX" AutomationProperties.AccessibilityView="Content" />
+                                <TextBlock Grid.Column="2" Margin="4,0" Text="{Binding Y, StringFormat={}{0:G6}}"
+                                           AutomationProperties.AutomationId="PointY" AutomationProperties.AccessibilityView="Content" />
+                                <TextBlock Grid.Column="3" Margin="4,0" Text="{Binding C, StringFormat={}{0:G4}}"
+                                           AutomationProperties.AutomationId="PointC" AutomationProperties.AccessibilityView="Content" />
+                                <TextBlock Grid.Column="4" Margin="4,0" Text="{Binding Polygon}" TextWrapping="Wrap"
+                                           AutomationProperties.AutomationId="PointPolygon" AutomationProperties.AccessibilityView="Content" />
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -221,6 +230,7 @@
         <Border Margin="12" BorderBrush="#C8C8C8" BorderThickness="1">
             <!-- Опубликованный кадр относится к одной версии открытого словаря приложения. -->
             <chart:CrossPlot Frame="{Binding Chart.Frame}" XRange="{Binding Chart.XRange}" YRange="{Binding Chart.YRange}"
+                             AutomationProperties.AutomationId="PointChart" AutomationProperties.Name="График точек"
                              Mode="{Binding Chart.Mode}" Polygons="{Binding Chart.Polygons}" PolygonColor="{Binding Chart.PolygonColor}"
                              XTitle="{Binding Chart.XTitle}" YTitle="{Binding Chart.YTitle}"
                              ColorScale="{Binding Chart.ColorScale}" />

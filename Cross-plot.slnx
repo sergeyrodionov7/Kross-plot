@@ -2,7 +2,6 @@
   <Folder Name="/Tests/">
     <Project Path="Tests/CrossPlot.Tests/CrossPlot.Tests.csproj" />
     <Project Path="Tests/CrossPlot.Headless.Tests/CrossPlot.Headless.Tests.csproj" />
-    <Project Path="Tests/CrossPlot.WindowsUi.Tests/CrossPlot.WindowsUi.Tests.csproj" />
   </Folder>
   <Project Path="Cross-plot.csproj" />
   <Project Path="CrossPlot.Chart/CrossPlot.Chart.csproj" />

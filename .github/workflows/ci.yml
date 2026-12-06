@@ -34,6 +34,10 @@ jobs:
       - name: Тесты
         run: dotnet test Cross-plot.slnx --configuration Release --no-build --logger "trx;LogFileName=tests.trx"
 
+      - name: Тесты интерфейса FlaUI
+        if: runner.os == 'Windows'
+        run: dotnet test Tests/CrossPlot.WindowsUi.Tests/CrossPlot.WindowsUi.Tests.csproj --configuration Release --logger "trx;LogFileName=windows-ui-tests.trx"
+
       - name: Публикация приложения под ${{ runner.os }}
         shell: bash
         run: |

@@ -19,7 +19,6 @@ public sealed partial class JobSlot : ReactiveObject
 
     internal CancellationTokenSource? Cancellation { get; set; }
     internal Task Completion { get; set; } = Task.CompletedTask;
-    internal long RunId { get; set; }
 
     public string Title { get; }
     public string ButtonText => IsRunning ? "Стоп" : Title;

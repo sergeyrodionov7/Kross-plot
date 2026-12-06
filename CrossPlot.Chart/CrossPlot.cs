@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Globalization;
+using System.Linq;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -9,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
+using Avalonia.VisualTree;
 using SkiaSharp;
 
 namespace CrossPlot.Chart;
@@ -22,18 +25,7 @@ namespace CrossPlot.Chart;
 /// </summary>
 public partial class CrossPlot : Control
 {
-    /// <summary>Точки и скрытие одного состояния. При наличии кадра он используется для отрисовки.</summary>
-    public static readonly StyledProperty<PlotFrame?> FrameProperty =
-        AvaloniaProperty.Register<CrossPlot, PlotFrame?>(nameof(Frame));
-
-    /// <summary>Согласованный кадр, опубликованный моделью источника.</summary>
-    public PlotFrame? Frame
-    {
-        get => GetValue(FrameProperty);
-        set => SetValue(FrameProperty, value);
-    }
-
-    private IReadOnlyList<PlotPoint> DisplayPoints => Frame?.Snapshot.Points ?? Points ?? [];
+    private IReadOnlyList<PlotPoint> DisplayPoints => Points ?? [];
 
     /// <summary>Представляет график в дереве доступности. Точки рисуются через Skia внутри одного контрола.</summary>
     protected override AutomationPeer OnCreateAutomationPeer() => new ChartAutomationPeer(this);
@@ -61,17 +53,6 @@ public partial class CrossPlot : Control
     /// <summary>Размер шрифта подписей, px.</summary>
     public static readonly StyledProperty<double> FontSizeProperty =
         AvaloniaProperty.Register<CrossPlot, double>(nameof(FontSize), 12);
-
-    /// <summary>Номера точек (с 0), которые сейчас не показываются: их пересчитывает скрипт (US-5, сценарий 1).</summary>
-    public static readonly StyledProperty<IReadOnlySet<int>?> HiddenPointsProperty =
-        AvaloniaProperty.Register<CrossPlot, IReadOnlySet<int>?>(nameof(HiddenPoints));
-
-    /// <summary>Номера точек (с 0), которые сейчас не рисуются.</summary>
-    public IReadOnlySet<int>? HiddenPoints
-    {
-        get => GetValue(HiddenPointsProperty);
-        set => SetValue(HiddenPointsProperty, value);
-    }
 
     /// <summary>Шкала цвета по C. Привязка по умолчанию двусторонняя: пользователь правит опоры под графиком.</summary>
     public static readonly StyledProperty<ColorScale> ColorScaleProperty =
@@ -101,9 +82,57 @@ public partial class CrossPlot : Control
     static CrossPlot()
     {
         AffectsRender<CrossPlot>(PointsProperty, BackgroundProperty, ForegroundProperty, FontSizeProperty, ColorScaleProperty, XRangeProperty, YRangeProperty,
-            PolygonsProperty, PolygonColorProperty, XTitleProperty, YTitleProperty, HiddenPointsProperty, FrameProperty);
+            PolygonsProperty, PolygonColorProperty, XTitleProperty, YTitleProperty);
         // Щелчок по графику забирает фокус: так до контрола доходит Esc (отменить выделение зума).
         FocusableProperty.OverrideDefaultValue<CrossPlot>(true);
+    }
+
+    private INotifyCollectionChanged? _observedPoints;
+
+    /// <summary>Подписывается на точки при добавлении графика в окно.</summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ObservePoints(Points as INotifyCollectionChanged);
+    }
+
+    /// <summary>Снимает подписку при удалении графика из окна.</summary>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ObservePoints(null);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>Переподписывается при замене точек и отменяет незавершённое выделение при смене режима.</summary>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == PointsProperty)
+            ObservePoints(this.IsAttachedToVisualTree() ? Points as INotifyCollectionChanged : null);
+
+        if (change.Property == ModeProperty)
+        {
+            CancelZoom();
+            OnModeChangedForPolygons();
+        }
+    }
+
+    /// <summary>Слушает обычные уведомления списка, пока контрол находится в окне.</summary>
+    private void ObservePoints(INotifyCollectionChanged? points)
+    {
+        if (_observedPoints is not null)
+            _observedPoints.CollectionChanged -= PointsChanged;
+        _observedPoints = points;
+        if (_observedPoints is not null)
+            _observedPoints.CollectionChanged += PointsChanged;
+        PointsChanged(null, null);
+    }
+
+    /// <summary>Забывает старый кэш и просит Avalonia перерисовать график.</summary>
+    private void PointsChanged(object? sender, NotifyCollectionChangedEventArgs? e)
+    {
+        _cache = null;
+        InvalidateVisual();
     }
 
     /// <summary>Фон всего контрола. Нужен и для того, чтобы щелчки по пустому месту доходили до контрола.</summary>
@@ -351,52 +380,28 @@ public partial class CrossPlot : Control
         public double ToDataY(double screenY) => Y.Min + (Plot.Bottom - screenY) / Plot.Height * (Y.Max - Y.Min);
     }
 
-    /// <summary>
-    /// Неизменные между кадрами данные отрисовки: для каждой точки — какой кусок картинки-штампа брать и каким цветом.
-    /// Пересоздаются, только когда меняется список точек, шкала цвета или набор скрытых точек.
-    /// </summary>
-    private sealed class PointsCache(IReadOnlyList<PlotPoint> source, ColorScale scale, IReadOnlySet<int>? hidden,
-        SKRect[] spriteRects, SKColor[] colors)
-    {
-        public IReadOnlyList<PlotPoint> Source { get; } = source;
-        public ColorScale Scale { get; } = scale;
-        public IReadOnlySet<int>? Hidden { get; } = hidden;
-        public SKRect[] SpriteRects { get; } = spriteRects;
-        public SKColor[] Colors { get; } = colors;
-    }
+    // Skia рисует позже: к отрисовке передаём массив, который коллекция больше не меняет.
+    private sealed record PointsCache(IReadOnlyList<PlotPoint> Source, PlotPoint[] Points, ColorScale Scale,
+        SKRect[] SpriteRects, SKColor[] Colors);
 
     private PointsCache? _cache;
 
-    /// <summary>
-    /// Данные для отрисовки точек: цвет каждой точки и кусок штампа.
-    /// Пересчитываются, только если сменились точки, шкала или скрытые точки; иначе берётся прошлый кэш.
-    /// </summary>
+    /// <summary>Возвращает готовые данные для Skia или обновляет их из текущей коллекции.</summary>
     private PointsCache CacheFor(IReadOnlyList<PlotPoint> points, ColorScale scale)
     {
-        var hidden = Frame?.HiddenIndices ?? HiddenPoints;
-        if (_cache is { } cache && ReferenceEquals(cache.Source, points) && ReferenceEquals(cache.Scale, scale)
-            && ReferenceEquals(cache.Hidden, hidden))
+        if (_cache is { } cache && ReferenceEquals(cache.Source, points) && ReferenceEquals(cache.Scale, scale))
             return cache;
 
-        // Кусок штампа один и тот же; если поменялась только шкала, массив кусков берём из прошлого кэша.
-        var rects = _cache is { } old && old.SpriteRects.Length == points.Count ? old.SpriteRects : new SKRect[points.Count];
+        var copy = points.ToArray();
+        var rects = new SKRect[copy.Length];
         Array.Fill(rects, PointSprite.SourceRect);
-        var colors = new SKColor[points.Count];
-        for (var i = 0; i < points.Count; i++)
+        var colors = new SKColor[copy.Length];
+        for (var i = 0; i < copy.Length; i++)
         {
-            var c = scale.ColorAt(points[i].C);
+            var c = scale.ColorAt(copy[i].C);
             colors[i] = new SKColor(c.R, c.G, c.B);
         }
-        // Скрытая точка (её сейчас пересчитывает скрипт) рисуется прозрачной: штамп умножается на цвет с нулевой непрозрачностью.
-        if (hidden is not null)
-        {
-            foreach (var i in hidden)
-            {
-                if (i >= 0 && i < colors.Length)
-                    colors[i] = SKColors.Transparent;
-            }
-        }
-        return _cache = new PointsCache(points, scale, hidden, rects, colors);
+        return _cache = new PointsCache(points, copy, scale, rects, colors);
     }
 
     /// <summary>
@@ -469,10 +474,10 @@ public partial class CrossPlot : Control
             var canvas = lease.SkCanvas;
 
             // Каждой точке — сдвиг штампа так, чтобы его центр встал в координаты точки.
-            var points = cache.Source;
+            var points = cache.Points;
             var half = PointSprite.SourceRect.Width * PointSprite.Scale / 2;
-            var transforms = new SKRotationScaleMatrix[points.Count];
-            for (var i = 0; i < points.Count; i++)
+            var transforms = new SKRotationScaleMatrix[points.Length];
+            for (var i = 0; i < points.Length; i++)
             {
                 var p = points[i];
                 // Аргументы: масштаб × cos 0°, масштаб × sin 0° (без поворота), сдвиг по X, сдвиг по Y.

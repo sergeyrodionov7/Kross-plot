@@ -61,39 +61,8 @@
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Top" Margin="12,0,12,4" Spacing="8">
-            <WrapPanel ItemSpacing="8" LineSpacing="4">
-            <Button Content="Скрипт C#…" ToolTip.Tip="Функция пересчёта одной точки">
-                <Button.Flyout>
-                    <Flyout Placement="BottomEdgeAlignedLeft">
-                        <StackPanel Width="520" Spacing="6">
-                            <TextBlock Text="Скрипт пересчёта одной точки: x, y, c — до пересчёта, вернуть Point(x, y, c)" TextWrapping="Wrap" />
-                            <TextBox Text="{Binding ScriptText}" AcceptsReturn="True" AcceptsTab="True" Height="190"
-                                     FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="NoWrap" />
-                            <TextBlock Text="{Binding ScriptErrors}" Foreground="#B00020" TextWrapping="Wrap"
-                                       IsVisible="{Binding ScriptErrors, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                            <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap"
-                                       Text="Каждая точка — не дольше 2 с. Бесконечный цикл остановится сам; бесконечная рекурсия уронит приложение." />
-                        </StackPanel>
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
-                <Button Content="Стоп всё" Command="{Binding StopCommand}" />
-            </WrapPanel>
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                 <StackPanel Grid.Column="0" Spacing="4">
-                    <Button Content="{Binding RecalcSlot.ButtonText}" Command="{Binding RecalculateCommand}" HorizontalAlignment="Stretch" />
-                    <Expander Header="Параметры" HorizontalAlignment="Stretch">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="Количество пакетов N" />
-                            <TextBox Text="{Binding RecalcSlot.BatchCount}" />
-                            <TextBlock Text="Точек в пакете M" />
-                            <TextBox Text="{Binding RecalcSlot.BatchSize}" />
-                            <TextBlock Text="Задержка между пакетами, мс" />
-                            <TextBox Text="{Binding RecalcSlot.DelayMs}" />
-                        </StackPanel>
-                    </Expander>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="4">
                     <Button Content="{Binding AddSlot.ButtonText}" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" />
                     <Expander Header="Параметры" HorizontalAlignment="Stretch">
                         <StackPanel Spacing="4">
@@ -110,7 +79,7 @@
                         </StackPanel>
                     </Expander>
                 </StackPanel>
-                <StackPanel Grid.Column="2" Spacing="4">
+                <StackPanel Grid.Column="1" Spacing="4">
                     <Button Content="{Binding RemoveSlot.ButtonText}" Command="{Binding RemoveCommand}" HorizontalAlignment="Stretch" />
                     <Expander Header="Параметры" HorizontalAlignment="Stretch">
                         <StackPanel Spacing="4">
@@ -228,8 +197,8 @@
         </Border>
 
         <Border Margin="12" BorderBrush="#C8C8C8" BorderThickness="1">
-            <!-- Опубликованный кадр относится к одной версии открытого словаря приложения. -->
-            <chart:CrossPlot Frame="{Binding Chart.Frame}" XRange="{Binding Chart.XRange}" YRange="{Binding Chart.YRange}"
+            <!-- График слушает изменения коллекции точек. -->
+            <chart:CrossPlot Points="{Binding Chart.Points}" XRange="{Binding Chart.XRange}" YRange="{Binding Chart.YRange}"
                              AutomationProperties.AutomationId="PointChart" AutomationProperties.Name="График точек"
                              Mode="{Binding Chart.Mode}" Polygons="{Binding Chart.Polygons}" PolygonColor="{Binding Chart.PolygonColor}"
                              XTitle="{Binding Chart.XTitle}" YTitle="{Binding Chart.YTitle}"

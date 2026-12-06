@@ -30,9 +30,6 @@ public partial class App : Application
             desktop.MainWindow = window;
             window.Closed += async (_, _) => await viewModel.DisposeAsync();
 
-            // Компилятор скриптов прогреваем заранее, в фоне: первое «Пересчитать» не будет ждать 1–3 с.
-            _ = CrossPlot.Services.Scripting.PointScript.WarmUpAsync();
-
             // Ключ «--нагрузка» — замер кадров в секунду под потоком изменений (T21); итог пишется в журнал.
             if (desktop.Args is [LoadRun.Switch, ..])
                 window.Opened += (_, _) => _ = LoadRun.RunAsync(window, viewModel, log,

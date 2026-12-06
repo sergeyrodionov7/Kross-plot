@@ -1,6 +1,5 @@
 using Avalonia.Media;
 using CrossPlot.Chart;
-using CrossPlot.Services.Scripting;
 using SkiaSharp;
 
 namespace CrossPlot.Tests;
@@ -328,20 +327,5 @@ public class NormalizeTests
 
         // Assert
         Assert.Equal(Colors.Red, color);
-    }
-
-    [Fact]
-    public async Task Скрипт_возвращает_C_к_нулю()
-    {
-        // Arrange
-        var (script, errors) = PointScript.Compile("return Point(x+1,y+2,101);");
-        var compiledScript = script ?? throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
-
-        // Act
-        var point = await compiledScript.RunAsync(new(1, 2, 50), TestContext.Current.CancellationToken);
-
-        // Assert
-        Assert.Empty(errors);
-        Assert.Equal(new PlotPoint(2, 4, 0), point);
     }
 }

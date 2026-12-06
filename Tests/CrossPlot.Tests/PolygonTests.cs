@@ -472,7 +472,7 @@ public class PolygonPointsTests
     {
         public List<Subject<IReadOnlyList<PointRef>>> Requests { get; } = [];
         /// <summary>Создаёт управляемый поток ответа для каждого запроса, чтобы тест сам задавал порядок прихода результатов.</summary>
-        public IObservable<IReadOnlyList<PointRef>> PointsInPolygons(IObservable<PointsSnapshot> points,
+        public IObservable<IReadOnlyList<PointRef>> PointsInPolygons(IObservable<IReadOnlyList<PlotPoint>> points,
             IObservable<IReadOnlyList<PlotPolygon>> polygons)
         {
             var request = new Subject<IReadOnlyList<PointRef>>();
@@ -482,20 +482,20 @@ public class PolygonPointsTests
     }
 
     [Fact]
-    public void Отложенный_ответ_старого_кадра_не_заменяет_строки_нового()
+    public void Отложенный_ответ_старого_набора_не_заменяет_строки_нового()
     {
         // Arrange
         var ui = new TestScheduler();
         var service = new ControlledService();
         using var model = new CrossPlotModel(service, ui);
-        model.SetPoints([new(1, 1, 1)]);
+        model.Points.Add(new(1, 1, 1));
         ui.AdvanceBy(1);
         var oldRequest = service.Requests[^1];
         oldRequest.OnNext([new(1, 1, 1, 1, "")]);
         ui.AdvanceBy(1);
 
         // Act
-        model.SetPoints([new(2, 2, 2)]);
+        model.Points[0] = new(2, 2, 2);
         oldRequest.OnNext([new(1, 99, 99, 99, "")]);
         ui.AdvanceBy(1);
         var rowsAfterStaleResponse = model.PointsInPolygons.ToArray();

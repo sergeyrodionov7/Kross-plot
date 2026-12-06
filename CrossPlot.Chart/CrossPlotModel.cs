@@ -1,3 +1,7 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.Linq;
+using System.Reactive.Subjects;
 using System;
 using System.Collections.Generic;
 using System.Reactive.Concurrency;
@@ -9,20 +13,15 @@ using ReactiveUI.SourceGenerators;
 
 namespace CrossPlot.Chart;
 
-/// <summary>
-/// Реактивная модель интерфейса графика. Координатами владеет приложение через Source.
-/// Контрол <see cref="CrossPlot"/> привязывается к её свойствам в XAML, а приложение подписывается на них через WhenAnyValue.
-/// Свойства интерфейса меняются в UI-потоке, NotifyChanged вызывается из фоновых работ.
-/// </summary>
-/// <example>
-/// <code>
-/// &lt;chart:CrossPlot Frame="{Binding Chart.Frame}" Polygons="{Binding Chart.Polygons}" … /&gt;
-/// chart.WhenAnyValue(x =&gt; x.PointsInPolygons).Subscribe(rows =&gt; …);
-/// </code>
-/// </example>
+/// <summary>Модель графика. Коллекцию точек меняют в UI-потоке.</summary>
 public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
 {
     private readonly IDisposable _panelSubscription;
+    private readonly IDisposable _panelInputs;
+    private readonly Subject<(PlotPoint[] Points, IReadOnlyList<PlotPolygon> Polygons, long Version)> _panelRequests = new();
+    private long _panelVersion;
+    private bool _panelUpdateQueued;
+    private bool _disposed;
 
     /// <summary>Подключает расчёт панели к кадрам и полигонам; отменяет старый запрос и проверяет актуальность результата перед показом.</summary>
     /// <param name="pointsService">Расчёт списка точек в полигонах; не задан — обычный (Throttle 50 мс, расчёт в фоне).</param>
@@ -33,16 +32,38 @@ public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
                       ?? (SynchronizationContext.Current is { } context
                           ? new SynchronizationContextScheduler(context)
                           : ImmediateScheduler.Instance);
-        var inputs = this.WhenAnyValue(x => x.Frame)
-            .CombineLatest(this.WhenAnyValue(x => x.Polygons), (frame, polygons) => (frame, polygons));
         var service = pointsService ?? new PolygonPointsService();
-        _panelSubscription = Observable.Switch(inputs.Select(input => service.PointsInPolygons(
-                Observable.Return(input.frame.Snapshot).Concat(Observable.Never<PointsSnapshot>()),
-                Observable.Return(input.polygons).Concat(Observable.Never<IReadOnlyList<PlotPolygon>>()))
-            .Select(rows => (input.frame, input.polygons, rows))))
+        _panelSubscription = Observable.Switch(_panelRequests.Select(input => service.PointsInPolygons(
+                Observable.Return<IReadOnlyList<PlotPoint>>(input.Points).Concat(Observable.Never<IReadOnlyList<PlotPoint>>()),
+                Observable.Return(input.Polygons).Concat(Observable.Never<IReadOnlyList<PlotPolygon>>()))
+            .Select(rows => (input.Version, Rows: rows))))
             .ObserveOn(UiScheduler)
-            .Where(result => ReferenceEquals(result.frame, Frame) && ReferenceEquals(result.polygons, Polygons))
-            .Subscribe(result => PointsInPolygons = result.rows);
+            .Where(result => result.Version == _panelVersion)
+            .Subscribe(result => PointsInPolygons = result.Rows);
+
+        var changes = this.WhenAnyValue(x => x.Points)
+            .Select(points => Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                handler => points.CollectionChanged += handler, handler => points.CollectionChanged -= handler)
+                .Select(_ => true).StartWith(true));
+        _panelInputs = Observable.Switch(changes)
+            .CombineLatest(this.WhenAnyValue(x => x.Polygons), (_, _) => true)
+            .Subscribe(_ => QueuePanelUpdate());
+    }
+
+    /// <summary>Копирует точки для фонового расчёта панели один раз за оборот UI, даже если изменился целый пакет.</summary>
+    private void QueuePanelUpdate()
+    {
+        _panelVersion++;
+        if (_panelUpdateQueued)
+            return;
+
+        _panelUpdateQueued = true;
+        UiScheduler.Schedule(() =>
+        {
+            _panelUpdateQueued = false;
+            if (!_disposed)
+                _panelRequests.OnNext((Points.ToArray(), Polygons, _panelVersion));
+        });
     }
 
     /// <summary>UI-поток модели: сюда возвращаются результаты фоновых расчётов.</summary>
@@ -51,8 +72,9 @@ public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
     /// <summary>Наибольшее число точек приложения.</summary>
     public const int MaxPoints = 30_000;
 
-    /// <summary>Координаты последнего опубликованного кадра.</summary>
-    public IReadOnlyList<PlotPoint> Points => Frame.Snapshot.Points;
+    /// <summary>Текущий набор. Добавляйте и удаляйте точки из UI-потока.</summary>
+    [Reactive]
+    public partial ObservableCollection<PlotPoint> Points { get; set; } = [];
 
     /// <summary>Готовые полигоны. График добавляет и удаляет их сам, сюда приходит новый список.</summary>
     [Reactive]
@@ -103,7 +125,11 @@ public sealed partial class CrossPlotModel : ReactiveObject, IDisposable
     /// <summary>Отключает источник точек и останавливает расчёт точек в полигонах.</summary>
     public void Dispose()
     {
-        DisposeSource();
+        if (_disposed)
+            return;
+        _disposed = true;
+        _panelInputs.Dispose();
         _panelSubscription.Dispose();
+        _panelRequests.Dispose();
     }
 }

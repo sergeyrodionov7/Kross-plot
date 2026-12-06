@@ -119,16 +119,4 @@ public partial class CrossPlot
             e.Handled = true;
         }
     }
-
-    /// <summary>Следит за сменой режима мыши: при уходе из режима недоделанное (зум, черновик полигона) отменяется.</summary>
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == ModeProperty)
-        {
-            // Ушли из режима — недоделанное (протяжка зума, черновик полигона) отменяется.
-            CancelZoom();
-            OnModeChangedForPolygons();
-        }
-    }
 }

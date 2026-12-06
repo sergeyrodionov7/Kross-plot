@@ -61,7 +61,7 @@ public class WindowLayoutTests
             Dispatcher.UIThread.RunJobs();
             var controls = window.GetLogicalDescendants().ToArray();
             var buttons = controls.OfType<Button>().Where(button =>
-                ReferenceEquals(button.Command, vm.RecalculateCommand) || ReferenceEquals(button.Command, vm.AddCommand) ||
+                ReferenceEquals(button.Command, vm.AddCommand) ||
                 ReferenceEquals(button.Command, vm.RemoveCommand)).ToArray();
 
             var locations = buttons.Select(button => button.TranslatePoint(default, window)!.Value).ToArray();
@@ -72,11 +72,10 @@ public class WindowLayoutTests
             window.CaptureRenderedFrame();
 
             // Assert
-            Assert.Equal(3, buttons.Length);
+            Assert.Equal(2, buttons.Length);
             Assert.Equal(locations[0].Y, locations[1].Y);
-            Assert.Equal(locations[1].Y, locations[2].Y);
-            Assert.True(locations[0].X < locations[1].X && locations[1].X < locations[2].X);
-            Assert.Equal(3, expandedStates.Length);
+                Assert.True(locations[0].X < locations[1].X);
+            Assert.Equal(2, expandedStates.Length);
             Assert.All(expandedStates, expanded => Assert.True(expanded));
         }
         finally { window.Close(); }

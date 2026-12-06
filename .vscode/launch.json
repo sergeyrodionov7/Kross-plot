@@ -1,0 +1,36 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "C#: Launch Startup Project",
+            "type": "dotnet",
+            "request": "launch",
+            "__csdevkitLaunchStartupProject": true
+        },
+        {
+            "name": "C#: CrossPlot.Headless.Tests",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/Tests/CrossPlot.Headless.Tests/CrossPlot.Headless.Tests.csproj",
+            "launchProfileName": "CrossPlot.Headless.Tests",
+            "launchConfigurationId": "CrossPlot.Headless.Tests"
+        },
+        {
+            "name": "C#: CrossPlot.Tests",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/Tests/CrossPlot.Tests/CrossPlot.Tests.csproj",
+            "launchProfileName": "CrossPlot.Tests",
+            "launchConfigurationId": "CrossPlot.Tests"
+        },
+        {
+            "name": "C#: Debug Active File",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${file}"
+        }
+    ]
+}

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
 using System.IO;
 using RxVoid = ReactiveUI.Primitives.RxVoid;
 using System.Reactive.Linq;
@@ -21,8 +23,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     private readonly IFileDialogService _dialogs;
     private readonly IAppLog _log;
     private bool _disposed;
-    private int _stoppingCount;
-    private int _pendingLoads;
+    private bool _loadingCsv;
 
     /// <summary>Конструктор для визуального редактора XAML: без диалогов, всё остальное по умолчанию.</summary>
     public MainViewModel() : this(new NullFileDialogService()) { }
@@ -35,22 +36,15 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     /// <param name="clipboard">Буфер обмена для «Копировать»; не задан — копирование в память (для редактора и тестов).</param>
     /// <param name="pointsService">Rx-сервис списка точек в полигонах; не задан — обычный.</param>
     /// <param name="uiScheduler">Куда возвращать результаты Rx (UI-поток); не задан — текущий контекст синхронизации.</param>
-    /// <param name="recalcService">Сервис пакетных работ; не задан — обычный.</param>
     /// <param name="log">Журнал; не задан — в памяти (для редактора и тестов).</param>
     public MainViewModel(IFileDialogService dialogs, IClipboardService? clipboard = null,
         IPolygonPointsService? pointsService = null, System.Reactive.Concurrency.IScheduler? uiScheduler = null,
-        RecalcService? recalcService = null, IAppLog? log = null)
+        IAppLog? log = null)
     {
         _dialogs = dialogs;
         _log = log ?? new MemoryAppLog();
         _clipboard = clipboard ?? new MemoryClipboardService();
-        _ui = uiScheduler
-              ?? (System.Threading.SynchronizationContext.Current is { } context
-                  ? new System.Reactive.Concurrency.SynchronizationContextScheduler(context)
-                  : System.Reactive.Concurrency.ImmediateScheduler.Instance);
-        _recalc = recalcService ?? new RecalcService();
-        Chart = new CrossPlotModel(pointsService, _ui);
-        Data = new PointDataSet(Chart);
+        Chart = new CrossPlotModel(pointsService, uiScheduler);
 
         // Производные свойства: при изменении исходного сообщаем и о зависимом.
         Chart.WhenAnyValue(x => x.Mode).Subscribe(_ =>
@@ -59,7 +53,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
             this.RaisePropertyChanged(nameof(IsPolygonMode));
         });
 
-        var hasPoints = Chart.WhenAnyValue(x => x.Frame, frame => frame.Snapshot.Count > 0);
+        var hasPoints = Chart.WhenAnyValue(x => x.Points.Count, count => count > 0);
         SetPolygonColorCommand = ReactiveCommand.Create<Color>(color =>
         {
             if (System.Linq.Enumerable.Any(Chart.Polygons, polygon => polygon.Color == color))
@@ -72,12 +66,12 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         ExportCsvCommand = ReactiveCommand.CreateFromTask(ExportCsvAsync, hasPoints);
 
         CreatePanelCommands();
-        CreateRecalcCommands();
+        CreateJobCommands();
         SubscribePanel();
 
         // Необработанная ошибка команды не должна ронять приложение: показываем её в строке состояния и пишем в журнал.
         Observable.Merge(OpenCsvCommand.ThrownExceptions, ExportCsvCommand.ThrownExceptions, CopyPanelCommand.ThrownExceptions,
-                RecalculateCommand.ThrownExceptions, AddCommand.ThrownExceptions, RemoveCommand.ThrownExceptions, StopCommand.ThrownExceptions)
+                AddCommand.ThrownExceptions, RemoveCommand.ThrownExceptions)
             .Subscribe(ex =>
             {
                 Status = $"Ошибка: {ex.Message}";
@@ -90,42 +84,37 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     /// </summary>
     public CrossPlotModel Chart { get; }
 
-    /// <summary>Открытый набор точек приложения.</summary>
-    public PointDataSet Data { get; private set; }
-
-    /// <summary>Проверяет весь вход до изменения данных, ожидает остановки всех работ и подключает новое поколение набора со сброшенными осями и полигонами.</summary>
+    /// <summary>Проверяет вход, останавливает работы и заменяет точки вместе с настройками текущего набора.</summary>
     public async Task LoadPointsAsync(IReadOnlyList<PlotPoint> points)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var normalized = new PlotPoint[points.Count];
-        for (var index = 0; index < points.Count; index++)
-            normalized[index] = points[index].Normalize();
-        if (normalized.Length > CrossPlotModel.MaxPoints)
+        if (points.Count > CrossPlotModel.MaxPoints)
             throw new ArgumentException("Больше 30 000 точек.", nameof(points));
-        _pendingLoads++;
+
+        var loaded = new ObservableCollection<PlotPoint>(points.Select(point => point.Normalize()));
+        var wasLoading = _loadingCsv;
+        _loadingCsv = true;
         try
         {
-            await StopAllAsync();
+            await StopJobsAsync();
             ObjectDisposedException.ThrowIf(_disposed, this);
-            var old = Data;
-            Data = new PointDataSet(Chart, normalized);
-            old.Dispose();
+            Chart.Points = loaded;
             Chart.ResetAxes();
             Chart.Polygons = [];
         }
-        finally { _pendingLoads--; }
+        finally
+        {
+            _loadingCsv = wasLoading;
+        }
     }
 
-    /// <summary>Запрещает новые запуски, дожидается остановки работ и освобождает их отмену, набор и модель графика.</summary>
+    /// <summary>Дожидается остановки обеих работ и снимает подписки модели графика.</summary>
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
             return;
         _disposed = true;
-        await StopAllAsync();
-        foreach (var slot in new[] { RecalcSlot, AddSlot, RemoveSlot })
-            slot.Cancellation?.Dispose();
-        Data.Dispose();
+        await StopJobsAsync();
         Chart.Dispose();
     }
 
@@ -159,17 +148,36 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     /// <summary>Открыть CSV-файл с точками через диалог.</summary>
     public ReactiveCommand<RxVoid, RxVoid> OpenCsvCommand { get; }
 
-    /// <summary>Выгружает текущие точки (в том числе пересчитанные) в CSV. Недоступна, пока точек нет.</summary>
+    /// <summary>Выгружает текущие точки в CSV. Недоступна, пока точек нет.</summary>
     public ReactiveCommand<RxVoid, RxVoid> ExportCsvCommand { get; }
 
-    /// <summary>Просит выбрать файл и загружает его. Закрыли диалог без выбора — ничего не меняется.</summary>
+    /// <summary>При активных работах сначала спрашивает разрешение остановить их, затем открывает выбор CSV.</summary>
     private async Task OpenCsvAsync()
     {
-        var stream = await _dialogs.OpenCsvAsync();
-        if (stream is null)
+        if (_loadingCsv || _disposed)
             return;
-        await using (stream)
-            await LoadAsync(stream, "файл");
+
+        // Пока открыты диалоги или читается файл, нельзя запустить новую работу.
+        _loadingCsv = true;
+        try
+        {
+            if (AddSlot.IsRunning || RemoveSlot.IsRunning)
+            {
+                if (!await _dialogs.ConfirmStopJobsAsync() || _disposed)
+                    return;
+                await StopJobsAsync();
+            }
+
+            if (_disposed)
+                return;
+            await using var stream = await _dialogs.OpenCsvAsync();
+            if (stream is not null && !_disposed)
+                await LoadAsync(stream, "файл");
+        }
+        finally
+        {
+            _loadingCsv = false;
+        }
     }
 
     /// <summary>Просит выбрать, куда сохранить, и выгружает текущие точки. Ошибка записи — сообщение в строке состояния и журнале.</summary>
@@ -179,7 +187,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         if (stream is null)
             return;
         // Берём список один раз: если точки поменяются во время записи, в файл всё равно попадёт один целый набор.
-        var points = Chart.Frame.Snapshot.Points;
+        IReadOnlyList<PlotPoint> points = Chart.Points.ToArray();
         try
         {
             await using (stream)

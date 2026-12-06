@@ -1,7 +1,10 @@
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 
 namespace CrossPlot.Services;
@@ -9,6 +12,9 @@ namespace CrossPlot.Services;
 /// <summary>Диалоги выбора файла спрятаны за интерфейсом, чтобы модели представления можно было тестировать без окна.</summary>
 public interface IFileDialogService
 {
+    /// <summary>Спрашивает, можно ли остановить работы перед загрузкой. Закрытие диалога считается отказом.</summary>
+    Task<bool> ConfirmStopJobsAsync() => Task.FromResult(false);
+
     /// <summary>Просит пользователя выбрать CSV-файл; null, если диалог закрыли без выбора.</summary>
     Task<Stream?> OpenCsvAsync();
 
@@ -17,9 +23,47 @@ public interface IFileDialogService
 }
 
 /// <summary>Настоящие диалоги выбора файла — через окно Avalonia.</summary>
-public sealed class AvaloniaFileDialogService(TopLevel owner) : IFileDialogService
+public sealed class AvaloniaFileDialogService(Window owner) : IFileDialogService
 {
     private static readonly FilePickerFileType Csv = new("CSV (X;Y;C)") { Patterns = ["*.csv", "*.txt"] };
+
+    /// <summary>Открывает модальный диалог перед остановкой активных работ.</summary>
+    public async Task<bool> ConfirmStopJobsAsync()
+    {
+        var stop = new Button { Content = "Остановить и открыть" };
+        var cancel = new Button { Content = "Отмена", IsCancel = true };
+        var dialog = new Window
+        {
+            Title = "Открыть CSV",
+            Width = 400,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                Spacing = 16,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = "Добавление или удаление точек ещё идёт. Остановить работы, чтобы открыть CSV?",
+                        TextWrapping = TextWrapping.Wrap,
+                    },
+                    new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        Spacing = 8,
+                        Children = { stop, cancel },
+                    },
+                },
+            },
+        };
+        stop.Click += (_, _) => dialog.Close(true);
+        cancel.Click += (_, _) => dialog.Close(false);
+        return await dialog.ShowDialog<bool>(owner);
+    }
 
     /// <summary>Показывает диалог «Открыть CSV»; возвращает поток для чтения выбранного файла или null.</summary>
     public async Task<Stream?> OpenCsvAsync()

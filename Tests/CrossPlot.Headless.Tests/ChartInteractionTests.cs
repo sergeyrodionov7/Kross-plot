@@ -94,24 +94,17 @@ public sealed class ChartInteractionTests
     private static AutomationPeer FindAxisLabel(IEnumerable<AutomationPeer> labels, string end) =>
         labels.Single(label => label.GetAutomationId() == $"Axis{end}");
 
-    /// <summary>Загружает общий CSV штатным методом и освобождает окно после проверки.</summary>
+    /// <summary>Загружает общий CSV штатным методом и передаёт открытое окно в проверку.</summary>
     private static async Task WithLoadedWindowAsync(Func<MainWindow, Task> check)
     {
         await using var model = new MainViewModel(new NullFileDialogService());
         var window = new MainWindow { Width = 1000, Height = 700, DataContext = model };
-        try
-        {
-            window.Show();
-            await model.LoadFileAsync(PolygonSelectionScenario.CsvPath);
-            await WaitForTitleAsync(FindById<TextBlock>(window, "PointPanelTitle"), PolygonSelectionScenario.InitialTitle);
-            // Первый кадр подготавливает геометрию графика для щелчков.
-            window.CaptureRenderedFrame()?.Dispose();
-            await check(window);
-        }
-        finally
-        {
-            window.Close();
-        }
+        window.Show();
+        await model.LoadFileAsync(PolygonSelectionScenario.CsvPath);
+        await WaitForTitleAsync(FindById<TextBlock>(window, "PointPanelTitle"), PolygonSelectionScenario.InitialTitle);
+        // Первый кадр подготавливает геометрию графика для щелчков.
+        window.CaptureRenderedFrame()?.Dispose();
+        await check(window);
     }
 
     /// <summary>Ждёт, пока фоновый расчёт опубликует обновлённый заголовок в UI.</summary>

@@ -49,4 +49,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tests-${{ matrix.os }}
-          path: "**/TestResults/*.trx"
+          path: |
+            **/TestResults/*.trx
+            **/TestResults/HeadlessFailures/*.png
+            **/TestResults/HeadlessFailures/*.txt

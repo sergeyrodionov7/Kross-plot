@@ -54,30 +54,26 @@ public class WindowLayoutTests
         // Arrange
         await using var vm = new MainViewModel(new NullFileDialogService());
         var window = new MainWindow { Width = 1200, Height = 900, DataContext = vm };
-        try
-        {
-            // Act
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            var controls = window.GetLogicalDescendants().ToArray();
-            var buttons = controls.OfType<Button>().Where(button =>
-                ReferenceEquals(button.Command, vm.AddCommand) ||
-                ReferenceEquals(button.Command, vm.RemoveCommand)).ToArray();
+        // Act
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var controls = window.GetLogicalDescendants().ToArray();
+        var buttons = controls.OfType<Button>().Where(button =>
+            ReferenceEquals(button.Command, vm.AddCommand) ||
+            ReferenceEquals(button.Command, vm.RemoveCommand)).ToArray();
 
-            var locations = buttons.Select(button => button.TranslatePoint(default, window)!.Value).ToArray();
-            var expanders = controls.OfType<Expander>().ToArray();
-            foreach (var expander in expanders) expander.IsExpanded = true;
-            window.UpdateLayout();
-            var expandedStates = expanders.Select(expander => expander.IsExpanded).ToArray();
-            window.CaptureRenderedFrame();
+        var locations = buttons.Select(button => button.TranslatePoint(default, window)!.Value).ToArray();
+        var expanders = controls.OfType<Expander>().ToArray();
+        foreach (var expander in expanders) expander.IsExpanded = true;
+        window.UpdateLayout();
+        var expandedStates = expanders.Select(expander => expander.IsExpanded).ToArray();
+        window.CaptureRenderedFrame();
 
-            // Assert
-            Assert.Equal(2, buttons.Length);
-            Assert.Equal(locations[0].Y, locations[1].Y);
-                Assert.True(locations[0].X < locations[1].X);
-            Assert.Equal(2, expandedStates.Length);
-            Assert.All(expandedStates, expanded => Assert.True(expanded));
-        }
-        finally { window.Close(); }
+        // Assert
+        Assert.Equal(2, buttons.Length);
+        Assert.Equal(locations[0].Y, locations[1].Y);
+        Assert.True(locations[0].X < locations[1].X);
+        Assert.Equal(2, expandedStates.Length);
+        Assert.All(expandedStates, expanded => Assert.True(expanded));
     }
 }

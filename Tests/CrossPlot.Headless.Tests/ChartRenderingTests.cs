@@ -18,28 +18,21 @@ public class ChartRenderingTests
         var plot = new CrossPlotControl { DataContext = model };
         plot.Bind(CrossPlotControl.PointsProperty, new Binding(nameof(CrossPlotModel.Points)));
         var window = new Window { Width = 800, Height = 600, Content = plot };
-        try
-        {
-            window.Show();
-            window.CaptureRenderedFrame();
-            var initial = plot.RenderedFrames;
+        window.Show();
+        window.CaptureRenderedFrame();
+        var initial = plot.RenderedFrames;
 
-            // Act
-            model.Points.Add(new(10, 10, 100));
-            window.CaptureRenderedFrame();
-            var afterAdd = plot.RenderedFrames;
-            model.Points.RemoveAt(1);
-            window.CaptureRenderedFrame();
+        // Act
+        model.Points.Add(new(10, 10, 100));
+        window.CaptureRenderedFrame();
+        var afterAdd = plot.RenderedFrames;
+        model.Points.RemoveAt(1);
+        window.CaptureRenderedFrame();
 
-            // Assert
-            Assert.Same(model.Points, plot.Points);
-            Assert.Single(plot.Points!);
-            Assert.True(afterAdd > initial);
-            Assert.True(plot.RenderedFrames > afterAdd);
-        }
-        finally
-        {
-            window.Close();
-        }
+        // Assert
+        Assert.Same(model.Points, plot.Points);
+        Assert.Single(plot.Points!);
+        Assert.True(afterAdd > initial);
+        Assert.True(plot.RenderedFrames > afterAdd);
     }
 }

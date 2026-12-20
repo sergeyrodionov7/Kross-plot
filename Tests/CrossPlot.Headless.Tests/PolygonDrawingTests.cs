@@ -84,20 +84,16 @@ public class PolygonDrawingTests
         // Arrange
         PointRef[] expected = [new(3, 2, 2, 40, "A"), new(4, 4, 2, 55, "A")];
         var (window, plot) = Show();
-        try
-        {
-            // Act
-            Click(window, plot, 1, 1);
-            Click(window, plot, 5, 1);
-            Click(window, plot, 5, 3);
-            Click(window, plot, 1, 3);
-            Key(window, PhysicalKey.Enter);
-            var selected = PolygonPointsService.Compute(Points, plot.Polygons).ToArray();
+        // Act
+        Click(window, plot, 1, 1);
+        Click(window, plot, 5, 1);
+        Click(window, plot, 5, 3);
+        Click(window, plot, 1, 3);
+        Key(window, PhysicalKey.Enter);
+        var selected = PolygonPointsService.Compute(Points, plot.Polygons).ToArray();
 
-            // Assert
-            Assert.Equal(expected, selected);
-        }
-        finally { window.Close(); }
+        // Assert
+        Assert.Equal(expected, selected);
     }
 
     [AvaloniaFact]
@@ -227,28 +223,24 @@ public class PolygonDrawingTests
     {
         // Arrange
         var (window, plot) = Show();
-        try
-        {
-            // Act
-            DrawSquareA(window, plot);
-            plot.PolygonColor = Colors.Teal;
-            Click(window, plot, 1, 1);
-            Click(window, plot, 3, 1);
-            Click(window, plot, 3, 3);
-            Click(window, plot, 1, 3);
+        // Act
+        DrawSquareA(window, plot);
+        plot.PolygonColor = Colors.Teal;
+        Click(window, plot, 1, 1);
+        Click(window, plot, 3, 1);
+        Click(window, plot, 3, 3);
+        Click(window, plot, 1, 3);
 
-            var duplicateColorError = plot.ClosePolygon();
-            var countAfterRejection = plot.Polygons.Count;
-            plot.PolygonColor = Colors.Blue;
-            var newColorError = plot.ClosePolygon();
+        var duplicateColorError = plot.ClosePolygon();
+        var countAfterRejection = plot.Polygons.Count;
+        plot.PolygonColor = Colors.Blue;
+        var newColorError = plot.ClosePolygon();
 
-            // Assert
-            Assert.NotNull(duplicateColorError);
-            Assert.Equal(1, countAfterRejection);
-            Assert.Null(newColorError);
-            Assert.Equal(2, plot.Polygons.Count);
-            Assert.NotEqual(plot.Polygons[0].Color, plot.Polygons[1].Color);
-        }
-        finally { window.Close(); }
+        // Assert
+        Assert.NotNull(duplicateColorError);
+        Assert.Equal(1, countAfterRejection);
+        Assert.Null(newColorError);
+        Assert.Equal(2, plot.Polygons.Count);
+        Assert.NotEqual(plot.Polygons[0].Color, plot.Polygons[1].Color);
     }
 }
